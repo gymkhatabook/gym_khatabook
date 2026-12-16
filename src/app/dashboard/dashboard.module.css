@@ -1,0 +1,565 @@
+.page {
+  min-height: 100vh;
+  background-color: var(--bg-primary);
+}
+
+/* Header */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  background-color: rgba(11, 11, 13, 0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.headerInner {
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.gymBadge {
+  display: flex;
+  flex-direction: column;
+  padding-left: 14px;
+  border-left: 1px solid var(--border-subtle);
+}
+
+.gymTitle {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.gymSub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.planPillFree {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--accent-orange-soft);
+  color: var(--accent-orange);
+  border: 1px solid rgba(242, 125, 59, 0.4);
+  border-radius: var(--radius-pill);
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.planPillPro {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--accent-whatsapp-soft);
+  color: var(--accent-whatsapp);
+  border: 1px solid rgba(37, 211, 102, 0.4);
+  border-radius: var(--radius-pill);
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.main {
+  padding: 28px 0 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+/* Top Action Row */
+.topBarRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.pageHeading {
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.pageSub {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+/* Metrics */
+.metricsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+
+.metricCard {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.metricTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.metricLabel {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.metricIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent-orange);
+}
+
+.metricIconGreen {
+  color: var(--accent-whatsapp);
+}
+
+.metricIconRed {
+  color: var(--danger);
+}
+
+.metricValue {
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.metricHint {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+/* Expiring 5 Days Section */
+.sectionCard {
+  padding: 22px;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.sectionTitleWrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sectionTitle {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.countBadge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background-color: var(--accent-orange-soft);
+  color: var(--accent-orange);
+  border: 1px solid rgba(242, 125, 59, 0.35);
+}
+
+.expiringList {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.expiringItem {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.expiringInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.expiringName {
+  font-weight: 700;
+  font-size: 0.98rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.expiringMeta {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.expiringUrgent {
+  color: var(--accent-orange);
+  font-weight: 600;
+}
+
+.emptyState {
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  background-color: var(--bg-input);
+  border: 1px dashed var(--border-subtle);
+  border-radius: 12px;
+}
+
+/* Search & Filter Toolbar */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.searchWrap {
+  position: relative;
+  flex: 1;
+  min-width: 240px;
+  max-width: 440px;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+}
+
+.searchInput {
+  padding-left: 40px;
+}
+
+.filterTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filterTab {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.filterTab:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.filterTabActive {
+  background-color: var(--accent-orange-soft);
+  border-color: rgba(242, 125, 59, 0.5);
+  color: var(--accent-orange);
+}
+
+/* Members Grid */
+.membersGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+.memberCard {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.memberTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.memberName {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.memberPhone {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.statusPill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.pillActive {
+  background-color: var(--accent-whatsapp-soft);
+  color: var(--accent-whatsapp);
+  border: 1px solid rgba(37, 211, 102, 0.35);
+}
+
+.pillExpiring {
+  background-color: var(--accent-orange-soft);
+  color: var(--accent-orange);
+  border: 1px solid rgba(242, 125, 59, 0.4);
+}
+
+.pillExpired {
+  background-color: var(--danger-soft);
+  color: #FCA5A5;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.pillMuted {
+  background-color: rgba(113, 113, 122, 0.2);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.memberDetails {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px 12px;
+  font-size: 0.84rem;
+}
+
+.detailLabel {
+  color: var(--text-dim);
+  font-size: 0.75rem;
+  display: block;
+}
+
+.detailValue {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.memberAddress {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.memberActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.smallBtn {
+  padding: 7px 11px;
+  font-size: 0.8rem;
+  border-radius: 8px;
+}
+
+.dangerTextBtn {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: #FCA5A5;
+  padding: 7px 11px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dangerTextBtn:hover {
+  border-color: rgba(239, 68, 68, 0.5);
+  background-color: var(--danger-soft);
+}
+
+/* Modals */
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background-color: rgba(0, 0, 0, 0.76);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modalCard {
+  width: 100%;
+  max-width: 540px;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.modalTitle {
+  font-size: 1.22rem;
+  font-weight: 800;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.twoCol {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.phoneWrap {
+  display: flex;
+  align-items: center;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-input);
+  overflow: hidden;
+}
+
+.phoneWrap:focus-within {
+  border-color: var(--accent-orange);
+  box-shadow: 0 0 0 3px rgba(242, 125, 59, 0.16);
+}
+
+.phonePrefix {
+  padding: 11px 12px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background-color: rgba(39, 39, 42, 0.45);
+  border-right: 1px solid var(--border-subtle);
+}
+
+.phoneInput {
+  border: none;
+  background: transparent;
+  width: 100%;
+  padding: 11px 12px;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+}
+
+.phoneInput:focus {
+  outline: none;
+}
+
+.expiryPreview {
+  background-color: var(--accent-orange-soft);
+  border: 1px solid rgba(242, 125, 59, 0.35);
+  color: #FED7AA;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 0.86rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+@media (max-width: 1024px) {
+  .metricsGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .expiringList,
+  .membersGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .gymBadge {
+    display: none;
+  }
+
+  .metricsGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .twoCol {
+    grid-template-columns: 1fr;
+  }
+
+  .expiringItem {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

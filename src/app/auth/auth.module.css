@@ -1,0 +1,233 @@
+.authPage {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse 75% 45% at 50% -10%, rgba(242, 125, 59, 0.14), transparent 60%),
+    var(--bg-primary);
+}
+
+.topBar {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: rgba(11, 11, 13, 0.85);
+}
+
+.topBarInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.backLink {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  font-weight: 500;
+  transition: color 0.15s ease;
+}
+
+.backLink:hover {
+  color: var(--text-primary);
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px 64px;
+}
+
+.authCard {
+  width: 100%;
+  max-width: 520px;
+  padding: 28px;
+  box-shadow: var(--shadow-card);
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 5px;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  margin-bottom: 24px;
+}
+
+.tabBtn {
+  background: transparent;
+  border: none;
+  padding: 10px 14px;
+  border-radius: 9px;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.tabBtnActive {
+  background-color: var(--accent-orange);
+  color: #FFFFFF;
+}
+
+.heading {
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 6px;
+}
+
+.subheading {
+  font-size: 0.92rem;
+  color: var(--text-muted);
+  margin-bottom: 22px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.twoCol {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.phoneWrap {
+  display: flex;
+  align-items: center;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-input);
+  overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.phoneWrap:focus-within {
+  border-color: var(--accent-orange);
+  box-shadow: 0 0 0 3px rgba(242, 125, 59, 0.16);
+}
+
+.phonePrefix {
+  padding: 11px 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background-color: rgba(39, 39, 42, 0.45);
+  border-right: 1px solid var(--border-subtle);
+  user-select: none;
+}
+
+.phoneInput {
+  border: none;
+  background: transparent;
+  width: 100%;
+  padding: 11px 12px;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+}
+
+.phoneInput:focus {
+  outline: none;
+}
+
+.submitBtn {
+  width: 100%;
+  padding: 13px 18px;
+  margin-top: 4px;
+  font-size: 0.98rem;
+}
+
+.recoveryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.linkBtn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 0.87rem;
+  font-weight: 600;
+  color: var(--accent-orange);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.linkBtn:hover {
+  color: #FF9A5F;
+}
+
+.recoveryBox {
+  margin-top: 16px;
+  padding: 16px;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.recoveryHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.recoveryTitle {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.closeTextBtn {
+  background: transparent;
+  border: none;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.closeTextBtn:hover {
+  color: var(--text-primary);
+}
+
+.hintText {
+  font-size: 0.83rem;
+  color: var(--text-muted);
+}
+
+.otpInput {
+  text-align: center;
+  letter-spacing: 0.35em;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.actionStack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+@media (max-width: 560px) {
+  .authCard {
+    padding: 20px;
+  }
+
+  .twoCol {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,234 @@
+:root {
+  --bg-primary: #0B0B0D;
+  --bg-elevated: #111114;
+  --bg-card: #161619;
+  --bg-card-hover: #1C1C21;
+  --bg-input: #0F0F12;
+  --border-subtle: #27272A;
+  --border-strong: #3F3F46;
+  --accent-orange: #F27D3B;
+  --accent-orange-hover: #E06522;
+  --accent-orange-soft: rgba(242, 125, 59, 0.14);
+  --accent-whatsapp: #25D366;
+  --accent-whatsapp-hover: #1EBE5B;
+  --accent-whatsapp-soft: rgba(37, 211, 102, 0.14);
+  --text-primary: #FFFFFF;
+  --text-muted: #A1A1AA;
+  --text-dim: #71717A;
+  --danger: #EF4444;
+  --danger-soft: rgba(239, 68, 68, 0.14);
+  --warning: #F59E0B;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+  --radius-card: 14px;
+  --radius-input: 10px;
+  --radius-pill: 9999px;
+  --max-width: 1180px;
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.36);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+body {
+  min-height: 100vh;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* Shared Utility Classes */
+.container {
+  width: 100%;
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+}
+
+.btnPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--accent-orange);
+  color: #FFFFFF;
+  font-weight: 600;
+  font-size: 0.95rem;
+  padding: 11px 20px;
+  border: none;
+  border-radius: 10px;
+  transition: background-color 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease;
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background-color: var(--accent-orange-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(242, 125, 59, 0.25);
+}
+
+.btnPrimary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btnSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 0.95rem;
+  padding: 11px 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.btnSecondary:hover:not(:disabled) {
+  background-color: var(--bg-card-hover);
+  border-color: var(--border-strong);
+}
+
+.btnSecondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btnWhatsApp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background-color: var(--accent-whatsapp);
+  color: #062812;
+  font-weight: 700;
+  font-size: 0.875rem;
+  padding: 9px 14px;
+  border: none;
+  border-radius: 9px;
+  transition: background-color 0.18s ease, transform 0.14s ease;
+}
+
+.btnWhatsApp:hover:not(:disabled) {
+  background-color: var(--accent-whatsapp-hover);
+  transform: translateY(-1px);
+}
+
+.btnWhatsAppSent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background-color: var(--accent-whatsapp-soft);
+  color: var(--accent-whatsapp);
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 9px 14px;
+  border: 1px solid rgba(37, 211, 102, 0.35);
+  border-radius: 9px;
+  transition: background-color 0.18s ease;
+}
+
+.btnWhatsAppSent:hover {
+  background-color: rgba(37, 211, 102, 0.22);
+}
+
+.inputField,
+.selectField,
+.textareaField {
+  width: 100%;
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-input);
+  padding: 11px 14px;
+  font-size: 0.95rem;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.inputField:focus,
+.selectField:focus,
+.textareaField:focus {
+  outline: none;
+  border-color: var(--accent-orange);
+  box-shadow: 0 0 0 3px rgba(242, 125, 59, 0.16);
+}
+
+.inputField::placeholder,
+.textareaField::placeholder {
+  color: var(--text-dim);
+}
+
+.fieldLabel {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.errorAlert {
+  background-color: var(--danger-soft);
+  border: 1px solid rgba(239, 68, 68, 0.38);
+  color: #FCA5A5;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.successAlert {
+  background-color: var(--accent-whatsapp-soft);
+  border: 1px solid rgba(37, 211, 102, 0.38);
+  color: #86EFAC;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@media (max-width: 640px) {
+  .container {
+    padding: 0 16px;
+  }
+}

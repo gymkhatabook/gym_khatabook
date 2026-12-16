@@ -1,0 +1,40 @@
+.logoLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.iconBox {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #F27D3B 0%, #E06522 100%);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 16px rgba(242, 125, 59, 0.28);
+  flex-shrink: 0;
+}
+
+.wordmark {
+  font-size: 1.18rem;
+  line-height: 1;
+}
+
+.accent {
+  color: var(--accent-orange);
+}
+
+.sm .iconBox {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+
+.sm .wordmark {
+  font-size: 1.05rem;
+}
