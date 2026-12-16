@@ -22,13 +22,12 @@ type RecoveryMode = 'none' | 'forgot-password' | 'forgot-email';
 export function AuthClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialMode: AuthMode =
-    searchParams.get('mode') === 'register' ? 'register' : 'login';
+  const modeParam = searchParams.get('tab') ?? searchParams.get('mode');
+  const mode: AuthMode = modeParam === 'register' ? 'register' : 'login';
   const urlError = searchParams.get('error');
   const urlVerified = searchParams.get('verified');
   const urlReset = searchParams.get('reset');
 
-  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [recoveryMode, setRecoveryMode] = useState<RecoveryMode>('none');
 
   // Login state
@@ -81,10 +80,10 @@ export function AuthClient() {
   }, [resetCooldown]);
 
   function switchMode(nextMode: AuthMode) {
-    setMode(nextMode);
     setError(null);
     setSuccessMsg(null);
     setRecoveryMode('none');
+    router.replace(`/auth?tab=${nextMode}`, { scroll: false });
   }
 
   async function handleLogin(e: React.FormEvent) {
@@ -372,9 +371,6 @@ export function AuthClient() {
       <header className={styles.topBar}>
         <div className={`container ${styles.topBarInner}`}>
           <BrandLogo href="/" size="sm" />
-          <Link href="/" className={styles.backLink}>
-            ← Back to Home
-          </Link>
         </div>
       </header>
 

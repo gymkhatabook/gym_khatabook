@@ -57,6 +57,21 @@
   display: none;
 }
 
+.navSignInMobile {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  padding: 7px 14px;
+  border-radius: 9px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.navSignInMobile:hover {
+  border-color: var(--border-strong);
+}
+
 /* Hero */
 .hero {
   padding: 68px 0 76px;
@@ -73,6 +88,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  min-width: 0;
 }
 
 .whatsappPill {
@@ -155,6 +171,7 @@
 /* Dashboard Preview Card */
 .previewWrapper {
   position: relative;
+  min-width: 0;
 }
 
 .previewCard {
@@ -565,7 +582,7 @@
 /* Footer */
 .footer {
   border-top: 1px solid var(--border-subtle);
-  padding: 28px 0;
+  padding: 26px 0;
   background-color: var(--bg-elevated);
 }
 
@@ -577,21 +594,15 @@
   gap: 16px;
 }
 
-.footerCopy {
-  font-size: 0.86rem;
+.poweredBy {
+  font-size: 0.9rem;
+  font-weight: 600;
   color: var(--text-muted);
+  transition: color 0.16s ease;
 }
 
-.footerLinks {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  font-size: 0.88rem;
-  color: var(--text-muted);
-}
-
-.footerLinks a:hover {
-  color: var(--text-primary);
+.poweredBy:hover {
+  color: var(--accent-orange);
 }
 
 @media (max-width: 1024px) {
@@ -606,6 +617,11 @@
 }
 
 @media (max-width: 720px) {
+  .navInner {
+    height: 62px;
+    gap: 12px;
+  }
+
   .navLinks {
     display: none;
   }
@@ -615,13 +631,12 @@
     align-items: center;
   }
 
-  .mobileCta {
-    padding: 8px 14px;
-    font-size: 0.86rem;
+  .hero {
+    padding: 36px 0 48px;
   }
 
-  .hero {
-    padding: 44px 0 56px;
+  .section {
+    padding: 52px 0;
   }
 
   .grid4,
@@ -637,5 +652,83 @@
   .highlights {
     width: 100%;
     justify-content: space-between;
+  }
+}
+
+@media (max-width: 480px) {
+  .whatsappPill {
+    font-size: 0.78rem;
+    padding: 6px 12px;
+    margin-bottom: 16px;
+  }
+
+  .heroTitle {
+    font-size: 2rem;
+    line-height: 1.12;
+  }
+
+  .heroSubtitle {
+    font-size: 0.98rem;
+    margin-bottom: 22px;
+  }
+
+  .heroActions {
+    width: 100%;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+
+  .heroPrimaryBtn,
+  .heroSecondaryBtn {
+    width: 100%;
+    padding: 12px 18px;
+  }
+
+  .highlights {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .highlightValue {
+    font-size: 0.92rem;
+  }
+
+  .highlightLabel {
+    font-size: 0.72rem;
+  }
+
+  .previewCard {
+    padding: 16px;
+  }
+
+  .previewRow {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .infoCard,
+  .featureCard,
+  .templateBanner,
+  .pricingCard {
+    padding: 20px 16px;
+  }
+
+  .pricingCardFeatured {
+    padding-top: 48px;
+  }
+
+  .popularBadge {
+    top: 14px;
+    right: 14px;
+  }
+
+  .footerInner {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
   }
 }

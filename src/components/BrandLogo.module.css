@@ -5,36 +5,42 @@
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--text-primary);
+  min-width: 0;
+  flex-shrink: 0;
 }
 
-.iconBox {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #F27D3B 0%, #E06522 100%);
-  color: #FFFFFF;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 6px 16px rgba(242, 125, 59, 0.28);
+.logoImg {
+  border-radius: 9999px;
+  object-fit: cover;
+  border: 1px solid var(--border-subtle);
+  background-color: #0B0B0D;
   flex-shrink: 0;
 }
 
 .wordmark {
-  font-size: 1.18rem;
+  font-size: 1.16rem;
   line-height: 1;
+  white-space: nowrap;
 }
 
 .accent {
   color: var(--accent-orange);
 }
 
-.sm .iconBox {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
+.sm .wordmark {
+  font-size: 1.02rem;
 }
 
-.sm .wordmark {
-  font-size: 1.05rem;
+@media (max-width: 390px) {
+  .logoLink {
+    gap: 8px;
+  }
+
+  .wordmark {
+    font-size: 1.02rem;
+  }
+
+  .sm .wordmark {
+    font-size: 0.96rem;
+  }
 }

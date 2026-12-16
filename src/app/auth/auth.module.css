@@ -223,11 +223,33 @@
 }
 
 @media (max-width: 560px) {
+  .main {
+    padding: 24px 14px 48px;
+  }
+
   .authCard {
-    padding: 20px;
+    padding: 18px 16px;
   }
 
   .twoCol {
     grid-template-columns: 1fr;
+  }
+
+  .tabBtn {
+    padding: 9px 10px;
+    font-size: 0.86rem;
+  }
+
+  .heading {
+    font-size: 1.28rem;
+  }
+
+  .otpInput {
+    letter-spacing: 0.22em;
+    font-size: 1.12rem;
+  }
+
+  .recoveryBox {
+    padding: 14px 12px;
   }
 }

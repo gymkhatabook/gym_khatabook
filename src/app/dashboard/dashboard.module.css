@@ -119,6 +119,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 
 .metricTop {
@@ -168,6 +169,7 @@
 /* Expiring 5 Days Section */
 .sectionCard {
   padding: 22px;
+  min-width: 0;
 }
 
 .sectionHeader {
@@ -265,7 +267,8 @@
 .searchWrap {
   position: relative;
   flex: 1;
-  min-width: 240px;
+  min-width: 0;
+  width: 100%;
   max-width: 440px;
 }
 
@@ -324,6 +327,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
 }
 
 .memberTop {
@@ -550,8 +554,36 @@
     display: none;
   }
 
+  .headerInner {
+    gap: 10px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .headerRight {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .planPillFree,
+  .planPillPro {
+    font-size: 0.74rem;
+    padding: 5px 10px;
+    max-width: 100%;
+  }
+
+  .main {
+    padding: 20px 0 56px;
+    gap: 20px;
+  }
+
   .metricsGrid {
     grid-template-columns: 1fr;
+  }
+
+  .sectionCard {
+    padding: 16px;
   }
 
   .twoCol {
@@ -561,5 +593,23 @@
   .expiringItem {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .modalBackdrop {
+    padding: 12px;
+  }
+
+  .modalCard {
+    padding: 18px 16px;
+  }
+
+  .modalActions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 380px) {
+  .memberDetails {
+    grid-template-columns: 1fr;
   }
 }

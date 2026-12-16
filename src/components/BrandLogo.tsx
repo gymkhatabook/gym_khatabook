@@ -1,5 +1,5 @@
+import Image from 'next/image';
 import Link from 'next/link';
-import { Dumbbell } from 'lucide-react';
 import styles from './BrandLogo.module.css';
 
 interface BrandLogoProps {
@@ -8,11 +8,18 @@ interface BrandLogoProps {
 }
 
 export function BrandLogo({ href = '/', size = 'md' }: BrandLogoProps) {
+  const dimension = size === 'sm' ? 32 : 36;
+
   return (
     <Link href={href} className={`${styles.logoLink} ${size === 'sm' ? styles.sm : ''}`}>
-      <span className={styles.iconBox} aria-hidden="true">
-        <Dumbbell size={size === 'sm' ? 18 : 20} strokeWidth={2.4} />
-      </span>
+      <Image
+        src="/logo.png"
+        alt="Gym KhataBook logo"
+        width={dimension}
+        height={dimension}
+        className={styles.logoImg}
+        priority
+      />
       <span className={styles.wordmark}>
         Gym <span className={styles.accent}>KhataBook</span>
       </span>

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
 import { CheckCircle2, Loader2, MailCheck, RefreshCw } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -148,7 +147,7 @@ export function VerifyEmailClient({ initialEmail }: VerifyEmailClientProps) {
         <div className={`container ${styles.topBarInner}`}>
           <BrandLogo href="/" size="sm" />
           <button type="button" onClick={handleSignOut} className={styles.closeTextBtn}>
-            Back to Auth
+            Sign In
           </button>
         </div>
       </header>
@@ -252,11 +251,6 @@ export function VerifyEmailClient({ initialEmail }: VerifyEmailClientProps) {
             </button>
           </div>
 
-          <div style={{ marginTop: 18, textAlign: 'center' }}>
-            <Link href="/auth?mode=login" className={styles.backLink}>
-              Back to Sign In
-            </Link>
-          </div>
         </div>
       </main>
     </div>

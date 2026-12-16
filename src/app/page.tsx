@@ -8,7 +8,6 @@ import {
   IndianRupee,
   MessageCircle,
   Search,
-  ShieldCheck,
   Sparkles,
   Users,
   WalletCards,
@@ -92,16 +91,13 @@ export default function LandingPage() {
             <a href="#faq" className={styles.navLink}>
               FAQ
             </a>
-            <Link href="/auth?mode=login" className={styles.navSignIn}>
+            <Link href="/auth?tab=login" className={styles.navSignIn}>
               Sign In
-            </Link>
-            <Link href="/auth?mode=register" className="btnPrimary">
-              Start Free
             </Link>
           </nav>
           <div className={styles.navMobileActions}>
-            <Link href="/auth?mode=register" className={`btnPrimary ${styles.mobileCta}`}>
-              Start Free
+            <Link href="/auth?tab=login" className={styles.navSignInMobile}>
+              Sign In
             </Link>
           </div>
         </div>
@@ -128,11 +124,11 @@ export default function LandingPage() {
               </p>
 
               <div className={styles.heroActions}>
-                <Link href="/auth?mode=register" className={`btnPrimary ${styles.heroPrimaryBtn}`}>
+                <Link href="/auth?tab=register" className={`btnPrimary ${styles.heroPrimaryBtn}`}>
                   <span>Start Free</span>
                   <ArrowRight size={18} />
                 </Link>
-                <Link href="/auth?mode=login" className={`btnSecondary ${styles.heroSecondaryBtn}`}>
+                <Link href="/auth?tab=login" className={`btnSecondary ${styles.heroSecondaryBtn}`}>
                   Sign In to Dashboard
                 </Link>
               </div>
@@ -345,7 +341,7 @@ export default function LandingPage() {
                     <span>Monthly revenue & search history</span>
                   </li>
                 </ul>
-                <Link href="/auth?mode=register" className={`btnSecondary ${styles.planBtn}`}>
+                <Link href="/auth?tab=register" className={`btnSecondary ${styles.planBtn}`}>
                   Start Free Now
                 </Link>
               </div>
@@ -381,7 +377,7 @@ export default function LandingPage() {
                     <span>Instant Razorpay UPI / Card activation</span>
                   </li>
                 </ul>
-                <Link href="/auth?mode=register" className={`btnPrimary ${styles.planBtn}`}>
+                <Link href="/auth?tab=register" className={`btnPrimary ${styles.planBtn}`}>
                   Start Free, Upgrade at 6th Member
                 </Link>
               </div>
@@ -399,48 +395,20 @@ export default function LandingPage() {
             <FaqAccordion />
           </div>
         </section>
-
-        {/* Bottom CTA */}
-        <section className={styles.bottomCtaSection}>
-          <div className="container">
-            <div className={`card ${styles.bottomCtaCard}`}>
-              <div className={styles.ctaShield}>
-                <ShieldCheck size={20} />
-                <span>Ready in 2 minutes • No credit card needed</span>
-              </div>
-              <h2 className={styles.bottomCtaTitle}>
-                Replace your gym register today
-              </h2>
-              <p className={styles.bottomCtaSub}>
-                Create your Gym KhataBook account, add your first 5 members free, and never miss
-                a renewal payment again.
-              </p>
-              <div className={styles.bottomCtaActions}>
-                <Link href="/auth?mode=register" className="btnPrimary">
-                  <span>Create Free Gym Account</span>
-                  <ArrowRight size={18} />
-                </Link>
-                <Link href="/auth?mode=login" className="btnSecondary">
-                  Sign In to Dashboard
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
       </main>
 
       {/* Clean Footer */}
       <footer className={styles.footer}>
         <div className={`container ${styles.footerInner}`}>
           <BrandLogo href="/" size="sm" />
-          <p className={styles.footerCopy}>
-            © 2026 Gym KhataBook. Digital Member &amp; Fee Khata for Gyms.
-          </p>
-          <div className={styles.footerLinks}>
-            <a href="#features">Features</a>
-            <a href="#pricing">Pricing</a>
-            <Link href="/auth">Login / Register</Link>
-          </div>
+          <a
+            href="https://alokkumariitm.github.io/addrex-solution/index.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={styles.poweredBy}
+          >
+            Powered by AddreX Solution
+          </a>
         </div>
       </footer>
     </div>

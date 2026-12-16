@@ -18,6 +18,11 @@ export const metadata: Metadata = {
   title: 'Gym KhataBook — Digital Member & Fee Khata for Indian Gyms',
   description:
     'Stop using paper registers to manage your gym. Track members, monthly revenue, exact expiry dates, and send 1-click WhatsApp renewal reminders.',
+  icons: {
+    icon: '/favicon.png',
+    shortcut: '/favicon.png',
+    apple: '/favicon.png',
+  },
 };
 
 export default function RootLayout({

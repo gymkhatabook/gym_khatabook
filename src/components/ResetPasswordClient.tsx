@@ -149,8 +149,8 @@ export function ResetPasswordClient() {
       <header className={styles.topBar}>
         <div className={`container ${styles.topBarInner}`}>
           <BrandLogo href="/" size="sm" />
-          <Link href="/auth" className={styles.backLink}>
-            Back to Sign In
+          <Link href="/auth?tab=login" className={styles.backLink}>
+            Sign In
           </Link>
         </div>
       </header>
