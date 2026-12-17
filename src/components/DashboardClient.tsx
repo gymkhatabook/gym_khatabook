@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Archive,
@@ -10,7 +10,9 @@ import {
   ClockAlert,
   Edit3,
   IndianRupee,
+  Loader2,
   LogOut,
+  Menu,
   MessageCircle,
   PauseCircle,
   PlayCircle,
@@ -21,7 +23,6 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
 import { BrandLogo } from '@/components/BrandLogo';
 import { RazorpayPaywallModal } from '@/components/RazorpayPaywallModal';
 import {
@@ -30,8 +31,7 @@ import {
   calculateMemberExpiry,
   formatINR,
   formatReadableDate,
-  getDaysUntilExpiry,
-  getTodayIsoDate,
+  getDaysUntilExpiryFromIso,
   hasActiveProSubscription,
   isValidIndianPhone,
   normalizeIndianPhone,
@@ -41,45 +41,67 @@ import styles from '@/app/dashboard/dashboard.module.css';
 
 type FilterTab = 'all' | 'active' | 'expiring' | 'expired' | 'deactivated' | 'archived';
 type PlanPreset = '1' | '3' | '6' | '12' | 'custom';
+type PaymentSlice = Pick<MemberPayment, 'id' | 'amount' | 'paid_at'>;
 
 interface DashboardClientProps {
   initialGym: Gym;
   initialMembers: Member[];
-  initialMonthlyPayments: MemberPayment[];
+  initialMonthlyPayments: PaymentSlice[];
+  initialNowMs: number;
+  initialTodayIso: string;
 }
 
 export function DashboardClient({
   initialGym,
   initialMembers,
   initialMonthlyPayments,
+  initialNowMs,
+  initialTodayIso,
 }: DashboardClientProps) {
   const router = useRouter();
   const [gym, setGym] = useState<Gym>(initialGym);
   const [members, setMembers] = useState<Member[]>(initialMembers);
   const [monthlyPayments, setMonthlyPayments] =
-    useState<MemberPayment[]>(initialMonthlyPayments);
+    useState<PaymentSlice[]>(initialMonthlyPayments);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearch = useDeferredValue(searchQuery);
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Modals
+  const [showMenuModal, setShowMenuModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [renewMember, setRenewMember] = useState<Member | null>(null);
   const [editMember, setEditMember] = useState<Member | null>(null);
   const [showPaywall, setShowPaywall] = useState(false);
 
+  // Gym Profile Form (inside Hamburger Modal)
+  const [profileGymName, setProfileGymName] = useState(initialGym.gym_name);
+  const [profileOwnerName, setProfileOwnerName] = useState(initialGym.owner_name);
+  const [profileWhatsapp, setProfileWhatsapp] = useState(initialGym.whatsapp_number);
+  const [profileAddress, setProfileAddress] = useState(initialGym.full_address);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const [nowMs, setNowMs] = useState(initialNowMs);
+  const [todayIso] = useState(initialTodayIso);
+
   // Add Member Form
   const [addName, setAddName] = useState('');
   const [addWhatsapp, setAddWhatsapp] = useState('');
   const [addAddress, setAddAddress] = useState('');
-  const [addStartDate, setAddStartDate] = useState(getTodayIsoDate());
+  const [addStartDate, setAddStartDate] = useState(initialTodayIso);
   const [addPreset, setAddPreset] = useState<PlanPreset>('1');
   const [addCustomMonths, setAddCustomMonths] = useState('2');
   const [addAmountPaid, setAddAmountPaid] = useState('');
   const [addRenewalAmount, setAddRenewalAmount] = useState('');
 
   // Renew Member Form
-  const [renewStartDate, setRenewStartDate] = useState(getTodayIsoDate());
+  const [renewStartDate, setRenewStartDate] = useState(initialTodayIso);
   const [renewPreset, setRenewPreset] = useState<PlanPreset>('1');
   const [renewCustomMonths, setRenewCustomMonths] = useState('2');
   const [renewAmountPaid, setRenewAmountPaid] = useState('');
@@ -92,11 +114,22 @@ export function DashboardClient({
   const [editRenewalAmount, setEditRenewalAmount] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
-  const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const isPro = hasActiveProSubscription(gym);
+  const isPro = hasActiveProSubscription(gym, nowMs);
   const freeRemaining = Math.max(0, FREE_MEMBER_LIMIT - members.length);
+
+  // Lock background page scroll whenever hamburger modal or any modal is open
+  useEffect(() => {
+    const anyModalOpen =
+      showMenuModal || showAddModal || Boolean(renewMember) || Boolean(editMember) || showPaywall;
+    if (!anyModalOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [showMenuModal, showAddModal, renewMember, editMember, showPaywall]);
 
   // Compute exact 4 dashboard metrics
   const metrics = useMemo(() => {
@@ -106,7 +139,7 @@ export function DashboardClient({
 
     for (const m of members) {
       if (m.is_archived) continue;
-      const daysLeft = getDaysUntilExpiry(m.expiry_date);
+      const daysLeft = getDaysUntilExpiryFromIso(m.expiry_date, todayIso);
       if (m.is_active && daysLeft >= 0) {
         activeCount += 1;
         if (daysLeft <= 5) {
@@ -128,30 +161,30 @@ export function DashboardClient({
       expiringCount,
       expiredCount,
     };
-  }, [members, monthlyPayments]);
+  }, [members, monthlyPayments, todayIso]);
 
   // 5-Day Expiring List (active, non-archived, 0 <= daysLeft <= 5)
   const expiringMembers = useMemo(() => {
     return members
       .filter((m) => {
         if (m.is_archived || !m.is_active) return false;
-        const daysLeft = getDaysUntilExpiry(m.expiry_date);
+        const daysLeft = getDaysUntilExpiryFromIso(m.expiry_date, todayIso);
         return daysLeft >= 0 && daysLeft <= 5;
       })
       .sort((a, b) => a.expiry_date.localeCompare(b.expiry_date));
-  }, [members]);
+  }, [members, todayIso]);
 
-  // Filtered Members Directory (permanent history search)
+  // Filtered Members Directory (permanent history search using deferred value)
   const filteredMembers = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
 
     return members.filter((m) => {
-      const daysLeft = getDaysUntilExpiry(m.expiry_date);
+      const daysLeft = getDaysUntilExpiryFromIso(m.expiry_date, todayIso);
 
       if (activeTab === 'archived') {
         if (!m.is_archived) return false;
       } else if (activeTab === 'all') {
-        if (m.is_archived && !q) return false; // Search finds archived members too!
+        if (m.is_archived && !q) return false;
       } else if (activeTab === 'active') {
         if (m.is_archived || !m.is_active || daysLeft < 0) return false;
       } else if (activeTab === 'expiring') {
@@ -163,12 +196,9 @@ export function DashboardClient({
       }
 
       if (!q) return true;
-      return (
-        m.name.toLowerCase().includes(q) ||
-        m.whatsapp_number.includes(q)
-      );
+      return m.name.toLowerCase().includes(q) || m.whatsapp_number.includes(q);
     });
-  }, [members, searchQuery, activeTab]);
+  }, [members, deferredSearch, activeTab, todayIso]);
 
   function resolvePlanMonths(preset: PlanPreset, customVal: string): number {
     if (preset === 'custom') {
@@ -196,9 +226,61 @@ export function DashboardClient({
     }
   }, [renewStartDate, renewPreset, renewCustomMonths]);
 
+  function openMenuModal() {
+    setProfileGymName(gym.gym_name);
+    setProfileOwnerName(gym.owner_name);
+    setProfileWhatsapp(gym.whatsapp_number);
+    setProfileAddress(gym.full_address);
+    setIsEditingProfile(false);
+    setProfileError(null);
+    setProfileSuccess(null);
+    setShowMenuModal(true);
+  }
+
+  async function handleSaveGymProfile(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isEditingProfile) return;
+    setProfileError(null);
+    setProfileSuccess(null);
+
+    const cleanPhone = normalizeIndianPhone(profileWhatsapp);
+    if (!isValidIndianPhone(cleanPhone)) {
+      setProfileError('Please enter a valid 10-digit Indian WhatsApp number.');
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      const res = await fetch('/api/gym/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          gym_name: profileGymName.trim(),
+          owner_name: profileOwnerName.trim(),
+          whatsapp_number: cleanPhone,
+          full_address: profileAddress.trim(),
+        }),
+      });
+
+      const json = (await res.json()) as { gym?: Gym; error?: string };
+      if (!res.ok || !json.gym) {
+        setProfileError(json.error ?? 'Failed to save gym details.');
+        setSavingProfile(false);
+        return;
+      }
+
+      setGym(json.gym);
+      setIsEditingProfile(false);
+      setProfileSuccess('Gym details saved successfully!');
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : 'Unable to save gym details.');
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
   function handleOpenAddMember() {
     setFormError(null);
-    // Client-side enforcement of 5-member free limit
     if (!isPro && members.length >= FREE_MEMBER_LIMIT) {
       setShowPaywall(true);
       return;
@@ -206,7 +288,7 @@ export function DashboardClient({
     setAddName('');
     setAddWhatsapp('');
     setAddAddress('');
-    setAddStartDate(getTodayIsoDate());
+    setAddStartDate(todayIso);
     setAddPreset('1');
     setAddCustomMonths('2');
     setAddAmountPaid('');
@@ -287,8 +369,10 @@ export function DashboardClient({
     }
   }
 
+  // Optimistic 1-click WhatsApp reminder -> immediate "Sent ✓"
   async function handleSendWhatsAppReminder(member: Member) {
-    const daysLeft = getDaysUntilExpiry(member.expiry_date);
+    setActionError(null);
+    const daysLeft = getDaysUntilExpiryFromIso(member.expiry_date, todayIso);
     const url = buildWhatsAppReminderUrl({
       memberName: member.name,
       daysLeft,
@@ -299,6 +383,15 @@ export function DashboardClient({
 
     window.open(url, '_blank', 'noopener,noreferrer');
 
+    const prevSentAt = member.last_reminder_sent_at;
+    const optimisticTimestamp = new Date().toISOString();
+
+    setMembers((prev) =>
+      prev.map((m) =>
+        m.id === member.id ? { ...m, last_reminder_sent_at: optimisticTimestamp } : m
+      )
+    );
+
     try {
       const res = await fetch(`/api/members/${member.id}`, {
         method: 'PATCH',
@@ -306,47 +399,86 @@ export function DashboardClient({
         body: JSON.stringify({ action: 'mark_reminder_sent' }),
       });
       const json = (await res.json()) as { member?: Member };
-      if (res.ok && json.member) {
+      if (!res.ok || !json.member) {
         setMembers((prev) =>
-          prev.map((m) => (m.id === json.member!.id ? json.member! : m))
+          prev.map((m) =>
+            m.id === member.id ? { ...m, last_reminder_sent_at: prevSentAt } : m
+          )
         );
+        return;
       }
+      setMembers((prev) =>
+        prev.map((m) => (m.id === json.member!.id ? json.member! : m))
+      );
     } catch {
-      // WhatsApp already opened; ignore transient UI update error
+      setMembers((prev) =>
+        prev.map((m) =>
+          m.id === member.id ? { ...m, last_reminder_sent_at: prevSentAt } : m
+        )
+      );
     }
   }
 
+  // Optimistic Deactivate / Activate / Archive / Unarchive
   async function handleMemberStatusAction(
     member: Member,
     action: 'deactivate' | 'activate' | 'archive' | 'unarchive'
   ) {
-    setActionBusyId(member.id);
+    setActionError(null);
+    const prevSnapshot = member;
+    const nowIso = new Date().toISOString();
+
+    const optimisticPatch: Partial<Member> =
+      action === 'deactivate'
+        ? { is_active: false }
+        : action === 'activate'
+        ? { is_active: true, is_archived: false, archived_at: null }
+        : action === 'archive'
+        ? { is_archived: true, is_active: false, archived_at: nowIso }
+        : { is_archived: false, archived_at: null, is_active: true };
+
+    setMembers((prev) =>
+      prev.map((m) => (m.id === member.id ? { ...m, ...optimisticPatch } : m))
+    );
+
     try {
       const res = await fetch(`/api/members/${member.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action }),
       });
-      const json = (await res.json()) as { member?: Member; code?: string };
+      const json = (await res.json()) as {
+        member?: Member;
+        code?: string;
+        error?: string;
+      };
 
       if (res.status === 402 && json.code === 'SUBSCRIPTION_EXPIRED') {
         router.push('/subscription-expired');
         return;
       }
-      if (res.ok && json.member) {
+      if (!res.ok || !json.member) {
         setMembers((prev) =>
-          prev.map((m) => (m.id === json.member!.id ? json.member! : m))
+          prev.map((m) => (m.id === prevSnapshot.id ? prevSnapshot : m))
         );
+        setActionError(json.error ?? 'Could not update member status.');
+        return;
       }
-    } finally {
-      setActionBusyId(null);
+      setMembers((prev) =>
+        prev.map((m) => (m.id === json.member!.id ? json.member! : m))
+      );
+    } catch {
+      setMembers((prev) =>
+        prev.map((m) => (m.id === prevSnapshot.id ? prevSnapshot : m))
+      );
+      setActionError('Network error while updating member status.');
     }
   }
 
   function openRenewModal(member: Member) {
     setFormError(null);
     setRenewMember(member);
-    setRenewStartDate(getTodayIsoDate());
+    setRenewStartDate(todayIso);
     setRenewPreset('1');
     setRenewCustomMonths('2');
     setRenewAmountPaid(String(member.renewal_amount || ''));
@@ -457,10 +589,14 @@ export function DashboardClient({
   }
 
   async function handleSignOut() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push('/auth');
-    router.refresh();
+    setSigningOut(true);
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      router.push('/auth?tab=login');
+    } catch {
+      setSigningOut(false);
+      setProfileError('Unable to sign out right now. Please try again.');
+    }
   }
 
   function renderMemberStatusBadge(member: Member) {
@@ -470,7 +606,7 @@ export function DashboardClient({
     if (!member.is_active) {
       return <span className={`${styles.statusPill} ${styles.pillMuted}`}>Deactivated</span>;
     }
-    const daysLeft = getDaysUntilExpiry(member.expiry_date);
+    const daysLeft = getDaysUntilExpiryFromIso(member.expiry_date, todayIso);
     if (daysLeft < 0) {
       return (
         <span className={`${styles.statusPill} ${styles.pillExpired}`}>
@@ -509,21 +645,19 @@ export function DashboardClient({
                 </span>
               </span>
             ) : (
-              <button
-                type="button"
-                onClick={() => setShowPaywall(true)}
-                className={styles.planPillFree}
-              >
+              <span className={styles.planPillFree}>
                 <Sparkles size={13} />
-                <span>
-                  Free Plan ({members.length}/{FREE_MEMBER_LIMIT} used) • Upgrade ₹199
-                </span>
-              </button>
+                <span>Welcome</span>
+              </span>
             )}
 
-            <button type="button" onClick={handleSignOut} className="btnSecondary">
-              <LogOut size={15} />
-              <span>Sign Out</span>
+            <button
+              type="button"
+              onClick={openMenuModal}
+              className={styles.menuBtn}
+              aria-label="Open Gym Account Menu"
+            >
+              <Menu size={20} />
             </button>
           </div>
         </div>
@@ -533,7 +667,7 @@ export function DashboardClient({
         {/* Top Action Bar */}
         <div className={styles.topBarRow}>
           <div>
-            <h1 className={styles.pageHeading}>Gym Khata Dashboard</h1>
+            <h1 className={styles.pageHeading}>{gym.gym_name}</h1>
             <p className={styles.pageSub}>
               {isPro
                 ? 'Unlimited members & 1-click WhatsApp reminders unlocked.'
@@ -545,6 +679,8 @@ export function DashboardClient({
             <span>Add Member</span>
           </button>
         </div>
+
+        {actionError && <div className="errorAlert">{actionError}</div>}
 
         {/* Top 4 Metric Cards */}
         <section className={styles.metricsGrid} aria-label="Gym performance metrics">
@@ -618,7 +754,7 @@ export function DashboardClient({
           ) : (
             <div className={styles.expiringList}>
               {expiringMembers.map((member) => {
-                const daysLeft = getDaysUntilExpiry(member.expiry_date);
+                const daysLeft = getDaysUntilExpiryFromIso(member.expiry_date, todayIso);
                 const sent = Boolean(member.last_reminder_sent_at);
                 return (
                   <div key={member.id} className={styles.expiringItem}>
@@ -717,8 +853,7 @@ export function DashboardClient({
           ) : (
             <div className={styles.membersGrid}>
               {filteredMembers.map((member) => {
-                const isBusy = actionBusyId === member.id;
-                const daysLeft = getDaysUntilExpiry(member.expiry_date);
+                const daysLeft = getDaysUntilExpiryFromIso(member.expiry_date, todayIso);
 
                 return (
                   <article key={member.id} className={styles.memberCard}>
@@ -770,7 +905,6 @@ export function DashboardClient({
                     <div className={styles.memberActions}>
                       <button
                         type="button"
-                        disabled={isBusy}
                         onClick={() => openRenewModal(member)}
                         className={`btnPrimary ${styles.smallBtn}`}
                       >
@@ -781,7 +915,6 @@ export function DashboardClient({
                       {member.is_active && !member.is_archived && daysLeft >= 0 && daysLeft <= 5 && (
                         <button
                           type="button"
-                          disabled={isBusy}
                           onClick={() => handleSendWhatsAppReminder(member)}
                           className={`${
                             member.last_reminder_sent_at ? 'btnWhatsAppSent' : 'btnWhatsApp'
@@ -796,7 +929,6 @@ export function DashboardClient({
 
                       <button
                         type="button"
-                        disabled={isBusy}
                         onClick={() => openEditModal(member)}
                         className={`btnSecondary ${styles.smallBtn}`}
                       >
@@ -807,7 +939,6 @@ export function DashboardClient({
                       {!member.is_archived && (
                         <button
                           type="button"
-                          disabled={isBusy}
                           onClick={() =>
                             handleMemberStatusAction(
                               member,
@@ -832,7 +963,6 @@ export function DashboardClient({
 
                       <button
                         type="button"
-                        disabled={isBusy}
                         onClick={() =>
                           handleMemberStatusAction(
                             member,
@@ -865,6 +995,218 @@ export function DashboardClient({
           )}
         </section>
       </main>
+
+      {/* Hamburger Account & Settings Modal */}
+      {showMenuModal && (
+        <div
+          className={styles.modalBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Gym Account & Subscription Settings"
+          onClick={() => {
+            if (!savingProfile && !signingOut) setShowMenuModal(false);
+          }}
+        >
+          <div
+            className={`card ${styles.modalCard}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={styles.modalHeader}>
+              <h2 className={styles.modalTitle}>Gym Account &amp; Plan</h2>
+              <button
+                type="button"
+                disabled={savingProfile || signingOut}
+                onClick={() => setShowMenuModal(false)}
+                className="btnSecondary"
+                style={{ padding: '6px 10px' }}
+                aria-label="Close menu"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* 1. Gym Registration Details (locked by default; Email ID permanently locked) */}
+            <div className={styles.menuSectionTitle}>Gym Registration Details</div>
+
+            {profileError && (
+              <div className="errorAlert" style={{ marginBottom: 12 }}>
+                {profileError}
+              </div>
+            )}
+            {profileSuccess && (
+              <div className="successAlert" style={{ marginBottom: 12 }}>
+                {profileSuccess}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveGymProfile} className={styles.form}>
+              <div className={styles.twoCol}>
+                <div>
+                  <label className="fieldLabel">Gym Name *</label>
+                  <input
+                    type="text"
+                    required
+                    readOnly={!isEditingProfile}
+                    disabled={!isEditingProfile}
+                    className={`inputField ${!isEditingProfile ? styles.lockedField : ''}`}
+                    value={profileGymName}
+                    onChange={(e) => setProfileGymName(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="fieldLabel">Owner Name *</label>
+                  <input
+                    type="text"
+                    required
+                    readOnly={!isEditingProfile}
+                    disabled={!isEditingProfile}
+                    className={`inputField ${!isEditingProfile ? styles.lockedField : ''}`}
+                    value={profileOwnerName}
+                    onChange={(e) => setProfileOwnerName(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="fieldLabel">Owner WhatsApp Number *</label>
+                <div
+                  className={`${styles.phoneWrap} ${
+                    !isEditingProfile ? styles.lockedField : ''
+                  }`}
+                >
+                  <span className={styles.phonePrefix}>+91</span>
+                  <input
+                    type="tel"
+                    required
+                    maxLength={10}
+                    readOnly={!isEditingProfile}
+                    disabled={!isEditingProfile}
+                    className={styles.phoneInput}
+                    value={profileWhatsapp}
+                    onChange={(e) =>
+                      setProfileWhatsapp(e.target.value.replace(/\D/g, '').slice(0, 10))
+                    }
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="fieldLabel">Full Address with Pincode *</label>
+                <textarea
+                  rows={2}
+                  required
+                  readOnly={!isEditingProfile}
+                  disabled={!isEditingProfile}
+                  className={`textareaField ${!isEditingProfile ? styles.lockedField : ''}`}
+                  value={profileAddress}
+                  onChange={(e) => setProfileAddress(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="fieldLabel">Email ID (Locked)</label>
+                <input
+                  type="email"
+                  readOnly
+                  disabled
+                  className={`inputField ${styles.lockedField}`}
+                  value={gym.email}
+                />
+              </div>
+
+              {/* 2. Edit | Save Button Row */}
+              <div className={styles.profileActionRow}>
+                <button
+                  type="button"
+                  disabled={isEditingProfile || savingProfile || signingOut}
+                  onClick={() => {
+                    setProfileError(null);
+                    setProfileSuccess(null);
+                    setIsEditingProfile(true);
+                  }}
+                  className="btnSecondary"
+                >
+                  <Edit3 size={15} />
+                  <span>Edit</span>
+                </button>
+                <button
+                  type="submit"
+                  disabled={!isEditingProfile || savingProfile || signingOut}
+                  className="btnPrimary"
+                >
+                  {savingProfile ? (
+                    <>
+                      <Loader2 size={16} />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <span>Save</span>
+                  )}
+                </button>
+              </div>
+            </form>
+
+            <div className={styles.menuDivider} />
+
+            {/* 3. Subscription Status */}
+            <div className={styles.menuSectionTitle}>Subscription Status</div>
+            <div className={styles.menuSummaryBox}>
+              <div className={styles.menuSummaryRow}>
+                <span style={{ color: 'var(--text-muted)' }}>Current Plan</span>
+                <strong>
+                  {isPro
+                    ? 'Pro Plan (Unlimited Members)'
+                    : `Free Starter (${members.length}/${FREE_MEMBER_LIMIT} members)`}
+                </strong>
+              </div>
+              <div className={styles.menuSummaryRow}>
+                <span style={{ color: 'var(--text-muted)' }}>Plan Expiry Date</span>
+                <strong>
+                  {gym.plan_expiry_date
+                    ? formatReadableDate(gym.plan_expiry_date)
+                    : 'No expiry (Free up to 5 members)'}
+                </strong>
+              </div>
+              {!isPro && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMenuModal(false);
+                    setShowPaywall(true);
+                  }}
+                  className="btnPrimary"
+                  style={{ width: '100%', marginTop: 4 }}
+                >
+                  <Sparkles size={16} />
+                  <span>Upgrade to Pro — ₹199 / 30 days</span>
+                </button>
+              )}
+            </div>
+
+            <div className={styles.menuDivider} />
+
+            {/* 4. Sign Out at the very bottom */}
+            <button
+              type="button"
+              disabled={signingOut || savingProfile}
+              onClick={handleSignOut}
+              className={`btnSecondary ${styles.signOutFullBtn}`}
+            >
+              {signingOut ? (
+                <>
+                  <Loader2 size={16} />
+                  <span>Signing out...</span>
+                </>
+              ) : (
+                <>
+                  <LogOut size={16} />
+                  <span>Sign Out</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Add Member Modal */}
       {showAddModal && (
@@ -1241,6 +1583,7 @@ export function DashboardClient({
         onClose={() => setShowPaywall(false)}
         onSuccess={(updatedGym) => {
           setGym(updatedGym);
+          setNowMs(Date.now());
           setShowPaywall(false);
         }}
         reason="free_limit"

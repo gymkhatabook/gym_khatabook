@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient, createServerSupabaseClient } from '@/lib/supabase/server';
+import { getSuperAdminSessionFromCookies } from '@/lib/auth/superAdminSession';
 import {
   isSuperAdminEmail,
   isValidIndianPhone,
@@ -14,13 +15,19 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const supabase = await createServerSupabaseClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const adminSession = await getSuperAdminSessionFromCookies();
+    if (!adminSession) {
+      const supabase = await createServerSupabaseClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
-    if (!user || !user.email_confirmed_at || !isSuperAdminEmail(user.email)) {
-      return NextResponse.json({ error: 'Unauthorized: Super Admin access required.' }, { status: 403 });
+      if (!user || !isSuperAdminEmail(user.email)) {
+        return NextResponse.json(
+          { error: 'Unauthorized: Super Admin access required.' },
+          { status: 403 }
+        );
+      }
     }
 
     const { id } = await context.params;

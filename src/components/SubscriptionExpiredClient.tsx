@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Lock, LogOut, ShieldCheck, Sparkles } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
 import { BrandLogo } from '@/components/BrandLogo';
 import { loadRazorpayCheckoutScript } from '@/lib/razorpay/loadCheckout';
 import { formatReadableDate } from '@/lib/utils/gym';
@@ -93,11 +92,16 @@ export function SubscriptionExpiredClient({ gym }: SubscriptionExpiredClientProp
     }
   }
 
+  const [signingOut, setSigningOut] = useState(false);
+
   async function handleSignOut() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push('/auth');
-    router.refresh();
+    setSigningOut(true);
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      router.push('/auth?tab=login');
+    } catch {
+      setSigningOut(false);
+    }
   }
 
   return (
@@ -105,9 +109,14 @@ export function SubscriptionExpiredClient({ gym }: SubscriptionExpiredClientProp
       <header className={styles.topBar}>
         <div className={`container ${styles.topBarInner}`}>
           <BrandLogo href="/" size="sm" />
-          <button type="button" onClick={handleSignOut} className="btnSecondary">
+          <button
+            type="button"
+            disabled={signingOut}
+            onClick={handleSignOut}
+            className="btnSecondary"
+          >
             <LogOut size={15} />
-            <span>Sign Out</span>
+            <span>{signingOut ? 'Signing out...' : 'Sign Out'}</span>
           </button>
         </div>
       </header>

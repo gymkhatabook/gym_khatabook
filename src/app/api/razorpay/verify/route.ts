@@ -3,6 +3,7 @@ import { addDays } from 'date-fns';
 import { NextResponse } from 'next/server';
 import { createAdminClient, createServerSupabaseClient } from '@/lib/supabase/server';
 import { PRO_PLAN_DURATION_DAYS } from '@/lib/utils/gym';
+import { GYM_SELECT_COLUMNS } from '@/types/database';
 
 export async function POST(request: Request) {
   try {
@@ -113,7 +114,7 @@ export async function POST(request: Request) {
 
     const { data: updatedGym } = await admin
       .from('gyms')
-      .select('*')
+      .select(GYM_SELECT_COLUMNS)
       .eq('id', user.id)
       .single();
 

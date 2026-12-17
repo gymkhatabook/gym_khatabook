@@ -8,6 +8,11 @@ import {
   isValidIndianPhone,
   normalizeIndianPhone,
 } from '@/lib/utils/gym';
+import {
+  GYM_SELECT_COLUMNS,
+  MEMBER_SELECT_COLUMNS,
+  PAYMENT_SUMMARY_COLUMNS,
+} from '@/types/database';
 
 export async function POST(request: Request) {
   try {
@@ -26,11 +31,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data: gym, error: gymError } = await supabase
-      .from('gyms')
-      .select('*')
-      .eq('id', user.id)
-      .single();
+    const [{ data: gym, error: gymError }, { count, error: countError }] = await Promise.all([
+      supabase
+        .from('gyms')
+        .select(GYM_SELECT_COLUMNS)
+        .eq('id', user.id)
+        .single(),
+      supabase
+        .from('members')
+        .select('id', { count: 'exact', head: true })
+        .eq('gym_id', user.id),
+    ]);
 
     if (gymError || !gym) {
       return NextResponse.json({ error: 'Gym profile not found.' }, { status: 404 });
@@ -50,11 +61,6 @@ export async function POST(request: Request) {
     // 2. Check 5-member free limit on server
     const isPro = hasActiveProSubscription(gym);
     if (!isPro) {
-      const { count, error: countError } = await supabase
-        .from('members')
-        .select('id', { count: 'exact', head: true })
-        .eq('gym_id', gym.id);
-
       if (countError) {
         return NextResponse.json(
           { error: 'Unable to check member limit.' },
@@ -146,7 +152,7 @@ export async function POST(request: Request) {
         is_active: true,
         is_archived: false,
       })
-      .select('*')
+      .select(MEMBER_SELECT_COLUMNS)
       .single();
 
     if (insertError) {
@@ -194,7 +200,7 @@ export async function POST(request: Request) {
           payment_type: 'initial',
           paid_at: new Date().toISOString(),
         })
-        .select('*')
+        .select(PAYMENT_SUMMARY_COLUMNS)
         .single();
       paymentRecord = payData ?? null;
     }

@@ -6,6 +6,7 @@ import {
   isValidIndianPhone,
   normalizeIndianPhone,
 } from '@/lib/utils/gym';
+import { MEMBER_SELECT_COLUMNS, PAYMENT_SUMMARY_COLUMNS } from '@/types/database';
 
 type PatchAction =
   | 'renew'
@@ -33,26 +34,6 @@ export async function PATCH(
       return NextResponse.json({ error: 'Email verification required.' }, { status: 403 });
     }
 
-    const { data: gym } = await supabase
-      .from('gyms')
-      .select('id, subscription_status, plan_expiry_date')
-      .eq('id', user.id)
-      .single();
-
-    if (!gym) {
-      return NextResponse.json({ error: 'Gym profile not found.' }, { status: 404 });
-    }
-
-    if (isGymSubscriptionLocked(gym)) {
-      return NextResponse.json(
-        {
-          error: 'Your 30-day subscription has expired. Renew for ₹199 to continue.',
-          code: 'SUBSCRIPTION_EXPIRED',
-        },
-        { status: 402 }
-      );
-    }
-
     const { id: memberId } = await context.params;
     const body = (await request.json()) as {
       action?: PatchAction;
@@ -70,13 +51,34 @@ export async function PATCH(
       return NextResponse.json({ error: 'Missing member action.' }, { status: 400 });
     }
 
-    // Verify ownership
-    const { data: existingMember, error: lookupError } = await supabase
-      .from('members')
-      .select('*')
-      .eq('id', memberId)
-      .eq('gym_id', gym.id)
-      .single();
+    // Fetch gym lock status & verify member ownership in parallel (1 round-trip)
+    const [{ data: gym }, { data: existingMember, error: lookupError }] = await Promise.all([
+      supabase
+        .from('gyms')
+        .select('id, subscription_status, plan_expiry_date')
+        .eq('id', user.id)
+        .single(),
+      supabase
+        .from('members')
+        .select(MEMBER_SELECT_COLUMNS)
+        .eq('id', memberId)
+        .eq('gym_id', user.id)
+        .single(),
+    ]);
+
+    if (!gym) {
+      return NextResponse.json({ error: 'Gym profile not found.' }, { status: 404 });
+    }
+
+    if (isGymSubscriptionLocked(gym)) {
+      return NextResponse.json(
+        {
+          error: 'Your 30-day subscription has expired. Renew for ₹199 to continue.',
+          code: 'SUBSCRIPTION_EXPIRED',
+        },
+        { status: 402 }
+      );
+    }
 
     if (lookupError || !existingMember) {
       return NextResponse.json({ error: 'Member not found.' }, { status: 404 });
@@ -88,7 +90,7 @@ export async function PATCH(
         .update({ last_reminder_sent_at: new Date().toISOString() })
         .eq('id', memberId)
         .eq('gym_id', gym.id)
-        .select('*')
+        .select(MEMBER_SELECT_COLUMNS)
         .single();
 
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
@@ -101,7 +103,7 @@ export async function PATCH(
         .update({ is_active: false })
         .eq('id', memberId)
         .eq('gym_id', gym.id)
-        .select('*')
+        .select(MEMBER_SELECT_COLUMNS)
         .single();
 
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
@@ -114,7 +116,7 @@ export async function PATCH(
         .update({ is_active: true, is_archived: false, archived_at: null })
         .eq('id', memberId)
         .eq('gym_id', gym.id)
-        .select('*')
+        .select(MEMBER_SELECT_COLUMNS)
         .single();
 
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
@@ -131,7 +133,7 @@ export async function PATCH(
         })
         .eq('id', memberId)
         .eq('gym_id', gym.id)
-        .select('*')
+        .select(MEMBER_SELECT_COLUMNS)
         .single();
 
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
@@ -148,7 +150,7 @@ export async function PATCH(
         })
         .eq('id', memberId)
         .eq('gym_id', gym.id)
-        .select('*')
+        .select(MEMBER_SELECT_COLUMNS)
         .single();
 
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
@@ -191,7 +193,7 @@ export async function PATCH(
         })
         .eq('id', memberId)
         .eq('gym_id', gym.id)
-        .select('*')
+        .select(MEMBER_SELECT_COLUMNS)
         .single();
 
       if (error) {
@@ -258,7 +260,7 @@ export async function PATCH(
         })
         .eq('id', memberId)
         .eq('gym_id', gym.id)
-        .select('*')
+        .select(MEMBER_SELECT_COLUMNS)
         .single();
 
       if (error) {
@@ -277,7 +279,7 @@ export async function PATCH(
             payment_type: 'renewal',
             paid_at: new Date().toISOString(),
           })
-          .select('*')
+          .select(PAYMENT_SUMMARY_COLUMNS)
           .single();
         paymentRecord = payData ?? null;
       }

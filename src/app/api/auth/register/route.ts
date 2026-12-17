@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
 import { findAuthUserByEmail, issueAndSendOtp } from '@/lib/auth/otp';
-import { isValidIndianPhone, normalizeIndianPhone } from '@/lib/utils/gym';
+import { isSuperAdminEmail, isValidIndianPhone, normalizeIndianPhone } from '@/lib/utils/gym';
 
 export async function POST(request: Request) {
   try {
@@ -41,6 +41,12 @@ export async function POST(request: Request) {
     }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ error: 'Please enter a valid Email ID.' }, { status: 400 });
+    }
+    if (isSuperAdminEmail(email)) {
+      return NextResponse.json(
+        { error: 'This Email ID is reserved and cannot be used for gym registration.' },
+        { status: 403 }
+      );
     }
     if (password.length < 6) {
       return NextResponse.json(

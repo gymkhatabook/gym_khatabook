@@ -91,12 +91,12 @@ export default function LandingPage() {
             <a href="#faq" className={styles.navLink}>
               FAQ
             </a>
-            <Link href="/auth?tab=login" className={styles.navSignIn}>
+            <Link href="/auth?tab=login" prefetch={true} className={styles.navSignIn}>
               Sign In
             </Link>
           </nav>
           <div className={styles.navMobileActions}>
-            <Link href="/auth?tab=login" className={styles.navSignInMobile}>
+            <Link href="/auth?tab=login" prefetch={true} className={styles.navSignInMobile}>
               Sign In
             </Link>
           </div>
@@ -124,11 +124,11 @@ export default function LandingPage() {
               </p>
 
               <div className={styles.heroActions}>
-                <Link href="/auth?tab=register" className={`btnPrimary ${styles.heroPrimaryBtn}`}>
+                <Link href="/auth?tab=register" prefetch={true} className={`btnPrimary ${styles.heroPrimaryBtn}`}>
                   <span>Start Free</span>
                   <ArrowRight size={18} />
                 </Link>
-                <Link href="/auth?tab=login" className={`btnSecondary ${styles.heroSecondaryBtn}`}>
+                <Link href="/auth?tab=login" prefetch={true} className={`btnSecondary ${styles.heroSecondaryBtn}`}>
                   Sign In to Dashboard
                 </Link>
               </div>
@@ -147,63 +147,6 @@ export default function LandingPage() {
                 <div className={styles.highlightItem}>
                   <span className={styles.highlightValue}>₹199 / 30 days</span>
                   <span className={styles.highlightLabel}>Unlimited members</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Live Dashboard Preview Card */}
-            <div className={styles.previewWrapper} aria-label="Gym KhataBook dashboard preview">
-              <div className={`card ${styles.previewCard}`}>
-                <div className={styles.previewHeader}>
-                  <div>
-                    <div className={styles.previewGymName}>Iron Pulse Fitness</div>
-                    <div className={styles.previewSub}>Owner Dashboard • Live Khata</div>
-                  </div>
-                  <span className={styles.previewBadge}>Pro Active</span>
-                </div>
-
-                <div className={styles.previewMetrics}>
-                  <div className={styles.previewMetricBox}>
-                    <span className={styles.previewMetricLabel}>Monthly Revenue</span>
-                    <span className={styles.previewMetricVal}>₹48,500</span>
-                  </div>
-                  <div className={styles.previewMetricBox}>
-                    <span className={styles.previewMetricLabel}>Active Members</span>
-                    <span className={styles.previewMetricVal}>114</span>
-                  </div>
-                  <div className={styles.previewMetricBox}>
-                    <span className={styles.previewMetricLabel}>Expiring (5 Days)</span>
-                    <span className={`${styles.previewMetricVal} ${styles.orangeText}`}>6</span>
-                  </div>
-                  <div className={styles.previewMetricBox}>
-                    <span className={styles.previewMetricLabel}>Expired</span>
-                    <span className={styles.previewMetricVal}>12</span>
-                  </div>
-                </div>
-
-                <div className={styles.previewListHeader}>
-                  <span>Expiring in 5 Days</span>
-                  <span className={styles.previewHint}>1-Click Reminder</span>
-                </div>
-
-                <div className={styles.previewRows}>
-                  <div className={styles.previewRow}>
-                    <div>
-                      <div className={styles.memberName}>Rohan Sharma</div>
-                      <div className={styles.memberMeta}>Expires in 2 days • ₹1,200 due</div>
-                    </div>
-                    <span className="btnWhatsApp">
-                      <MessageCircle size={14} />
-                      <span>Send Reminder</span>
-                    </span>
-                  </div>
-                  <div className={styles.previewRow}>
-                    <div>
-                      <div className={styles.memberName}>Vikram Patel</div>
-                      <div className={styles.memberMeta}>Expires in 4 days • ₹3,000 due</div>
-                    </div>
-                    <span className="btnWhatsAppSent">Sent ✓</span>
-                  </div>
                 </div>
               </div>
             </div>
@@ -341,7 +284,7 @@ export default function LandingPage() {
                     <span>Monthly revenue & search history</span>
                   </li>
                 </ul>
-                <Link href="/auth?tab=register" className={`btnSecondary ${styles.planBtn}`}>
+                <Link href="/auth?tab=register" prefetch={true} className={`btnSecondary ${styles.planBtn}`}>
                   Start Free Now
                 </Link>
               </div>
@@ -377,7 +320,7 @@ export default function LandingPage() {
                     <span>Instant Razorpay UPI / Card activation</span>
                   </li>
                 </ul>
-                <Link href="/auth?tab=register" className={`btnPrimary ${styles.planBtn}`}>
+                <Link href="/auth?tab=register" prefetch={true} className={`btnPrimary ${styles.planBtn}`}>
                   Start Free, Upgrade at 6th Member
                 </Link>
               </div>

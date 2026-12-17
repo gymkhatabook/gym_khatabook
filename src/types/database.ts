@@ -72,6 +72,14 @@ export interface SuperAdminGymRow {
   total_member_count: number;
 }
 
+export const GYM_SELECT_COLUMNS =
+  'id, gym_name, owner_name, whatsapp_number, full_address, email, subscription_status, plan_expiry_date, razorpay_customer_id, razorpay_last_payment_id, created_at, updated_at' as const;
+
+export const MEMBER_SELECT_COLUMNS =
+  'id, gym_id, name, whatsapp_number, address, start_date, plan_months, expiry_date, amount_paid, renewal_amount, is_active, is_archived, archived_at, last_reminder_sent_at, created_at, updated_at' as const;
+
+export const PAYMENT_SUMMARY_COLUMNS = 'id, amount, paid_at' as const;
+
 export interface DashboardMetrics {
   monthlyRevenue: number;
   activeMembers: number;

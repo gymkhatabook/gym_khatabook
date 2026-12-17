@@ -63,6 +63,16 @@ export function getDaysUntilExpiry(
   return differenceInCalendarDays(expiry, todayMidnight);
 }
 
+export function getDaysUntilExpiryFromIso(
+  expiryDateIso: string,
+  todayIso: string
+): number {
+  const expiry = parseISO(expiryDateIso);
+  const todayMidnight = parseISO(todayIso);
+  if (!isValid(expiry) || !isValid(todayMidnight)) return -999;
+  return differenceInCalendarDays(expiry, todayMidnight);
+}
+
 export function formatReadableDate(dateIso: string | null | undefined): string {
   if (!dateIso) return '—';
   const parsed = parseISO(dateIso);
@@ -107,10 +117,13 @@ export function buildWhatsAppReminderUrl(params: {
   return `https://wa.me/91${phone}?text=${encodeURIComponent(message)}`;
 }
 
-export function hasActiveProSubscription(gym: Pick<Gym, 'subscription_status' | 'plan_expiry_date'>): boolean {
+export function hasActiveProSubscription(
+  gym: Pick<Gym, 'subscription_status' | 'plan_expiry_date'>,
+  referenceNowMs: number = Date.now()
+): boolean {
   if (gym.subscription_status !== 'active') return false;
   if (!gym.plan_expiry_date) return false;
-  return new Date(gym.plan_expiry_date).getTime() > Date.now();
+  return new Date(gym.plan_expiry_date).getTime() > referenceNowMs;
 }
 
 /**
@@ -119,20 +132,27 @@ export function hasActiveProSubscription(gym: Pick<Gym, 'subscription_status' | 
  * - Once a paid plan expires (now > plan_expiry_date) or status is expired/suspended, access is locked.
  */
 export function isGymSubscriptionLocked(
-  gym: Pick<Gym, 'subscription_status' | 'plan_expiry_date'>
+  gym: Pick<Gym, 'subscription_status' | 'plan_expiry_date'>,
+  referenceNowMs: number = Date.now()
 ): boolean {
   if (gym.subscription_status === 'expired' || gym.subscription_status === 'suspended') {
     return true;
   }
   if (gym.plan_expiry_date) {
-    return new Date(gym.plan_expiry_date).getTime() <= Date.now();
+    return new Date(gym.plan_expiry_date).getTime() <= referenceNowMs;
   }
   return false;
 }
 
-export function isSuperAdminEmail(email: string | undefined | null): boolean {
+export function getConfiguredSuperAdminId(): string | null {
   const configured = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
-  if (!configured || !email) return false;
+  return configured || null;
+}
+
+export function isSuperAdminEmail(email: string | undefined | null): boolean {
+  if (!email) return false;
+  const configured = getConfiguredSuperAdminId();
+  if (!configured) return false;
   return email.trim().toLowerCase() === configured;
 }
 

@@ -11,7 +11,7 @@ export function BrandLogo({ href = '/', size = 'md' }: BrandLogoProps) {
   const dimension = size === 'sm' ? 32 : 36;
 
   return (
-    <Link href={href} className={`${styles.logoLink} ${size === 'sm' ? styles.sm : ''}`}>
+    <Link href={href} prefetch={true} className={`${styles.logoLink} ${size === 'sm' ? styles.sm : ''}`}>
       <Image
         src="/logo.png"
         alt="Gym KhataBook logo"

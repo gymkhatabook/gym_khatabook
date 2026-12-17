@@ -88,9 +88,12 @@ create table if not exists public.email_otps (
 
 create index if not exists idx_gyms_email_lower on public.gyms (lower(email));
 create index if not exists idx_gyms_whatsapp on public.gyms (whatsapp_number);
+create index if not exists idx_members_gym_id on public.members (gym_id);
+create index if not exists idx_members_gym_expiry on public.members (gym_id, expiry_date);
 create index if not exists idx_members_gym_archived_expiry on public.members (gym_id, is_archived, expiry_date);
 create index if not exists idx_members_gym_name on public.members (gym_id, lower(name));
 create index if not exists idx_member_payments_gym_paid_at on public.member_payments (gym_id, paid_at desc);
+create index if not exists idx_member_payments_gym_date on public.member_payments (gym_id, created_at desc);
 create index if not exists idx_subscription_payments_gym_created on public.subscription_payments (gym_id, created_at desc);
 create index if not exists idx_email_otps_lookup on public.email_otps (lower(email), purpose, created_at desc);
 create index if not exists idx_email_otps_expires_at on public.email_otps (expires_at);

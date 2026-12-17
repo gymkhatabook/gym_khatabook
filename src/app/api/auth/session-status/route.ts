@@ -1,9 +1,20 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { getSuperAdminSessionFromCookies } from '@/lib/auth/superAdminSession';
 import { isSuperAdminEmail } from '@/lib/utils/gym';
 
 export async function GET() {
   try {
+    const adminSession = await getSuperAdminSessionFromCookies();
+    if (adminSession) {
+      return NextResponse.json({
+        authenticated: true,
+        email: adminSession.email,
+        emailVerified: true,
+        isSuperAdmin: true,
+      });
+    }
+
     const supabase = await createServerSupabaseClient();
     const {
       data: { user },

@@ -12,7 +12,6 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
 import { BrandLogo } from '@/components/BrandLogo';
 import { formatReadableDate } from '@/lib/utils/gym';
 import type { SubscriptionStatus, SuperAdminGymRow } from '@/types/database';
@@ -21,9 +20,14 @@ import styles from '@/app/super-admin/super-admin.module.css';
 interface SuperAdminClientProps {
   initialGyms: SuperAdminGymRow[];
   adminEmail: string;
+  initialNowMs: number;
 }
 
-export function SuperAdminClient({ initialGyms, adminEmail }: SuperAdminClientProps) {
+export function SuperAdminClient({
+  initialGyms,
+  adminEmail,
+  initialNowMs,
+}: SuperAdminClientProps) {
   const router = useRouter();
   const [gyms, setGyms] = useState<SuperAdminGymRow[]>(initialGyms);
   const [query, setQuery] = useState('');
@@ -59,7 +63,7 @@ export function SuperAdminClient({ initialGyms, adminEmail }: SuperAdminClientPr
     [gyms]
   );
 
-  const [nowMs] = useState(() => Date.now());
+  const [nowMs] = useState(initialNowMs);
 
   const activePaidCount = useMemo(
     () =>
@@ -131,11 +135,16 @@ export function SuperAdminClient({ initialGyms, adminEmail }: SuperAdminClientPr
     }
   }
 
+  const [signingOut, setSigningOut] = useState(false);
+
   async function handleSignOut() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push('/auth');
-    router.refresh();
+    setSigningOut(true);
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      router.push('/auth?tab=login');
+    } catch {
+      setSigningOut(false);
+    }
   }
 
   function getStatusClass(status: SubscriptionStatus) {
@@ -154,9 +163,14 @@ export function SuperAdminClient({ initialGyms, adminEmail }: SuperAdminClientPr
               <ShieldAlert size={14} />
               <span>Super Admin • {adminEmail}</span>
             </span>
-            <button type="button" onClick={handleSignOut} className="btnSecondary">
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={handleSignOut}
+              className="btnSecondary"
+            >
               <LogOut size={15} />
-              <span>Sign Out</span>
+              <span>{signingOut ? 'Signing out...' : 'Sign Out'}</span>
             </button>
           </div>
         </div>

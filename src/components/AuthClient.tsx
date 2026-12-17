@@ -11,7 +11,6 @@ import {
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
 import { BrandLogo } from '@/components/BrandLogo';
 import { isValidIndianPhone, normalizeIndianPhone } from '@/lib/utils/gym';
 import styles from '@/app/auth/auth.module.css';
@@ -95,67 +94,31 @@ export function AuthClient() {
     const normalizedEmail = loginEmail.trim().toLowerCase();
 
     try {
-      const supabase = createClient();
-      const { data, error: signInError } = await supabase.auth.signInWithPassword({
-        email: normalizedEmail,
-        password: loginPassword,
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: normalizedEmail,
+          password: loginPassword,
+        }),
       });
 
-      if (signInError) {
-        const msgLower = signInError.message.toLowerCase();
-        if (msgLower.includes('email not confirmed')) {
-          // Automatically trigger/route to Brevo OTP verification so user never gets stuck
-          await fetch('/api/auth/send-otp', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              email: normalizedEmail,
-              purpose: 'signup_verification',
-            }),
-          }).catch(() => null);
-
-          router.push(`/auth/verify?email=${encodeURIComponent(normalizedEmail)}`);
-          router.refresh();
-          return;
-        }
-        setError(signInError.message);
-        setLoading(false);
-        return;
-      }
-
-      if (!data.user) {
-        setError('Unable to sign in. Please try again.');
-        setLoading(false);
-        return;
-      }
-
-      // Check role and email verification gate on server
-      const statusRes = await fetch('/api/auth/session-status');
-      const statusJson = (await statusRes.json()) as {
-        authenticated: boolean;
-        email?: string;
-        emailVerified?: boolean;
-        isSuperAdmin?: boolean;
+      const json = (await res.json()) as {
+        success?: boolean;
+        redirectTo?: string;
+        error?: string;
       };
 
-      if (!statusJson.emailVerified) {
-        const emailParam = encodeURIComponent(data.user.email ?? normalizedEmail);
-        router.push(`/auth/verify?email=${emailParam}`);
-        router.refresh();
+      if (!res.ok || !json.redirectTo) {
+        setError(json.error ?? 'Invalid email or password.');
+        setLoading(false);
         return;
       }
 
-      if (statusJson.isSuperAdmin) {
-        router.push('/super-admin');
-        router.refresh();
-        return;
-      }
-
-      router.push('/dashboard');
-      router.refresh();
+      // Full browser navigation ensures newly set HttpOnly cookies are sent and bypasses stale pre-login prefetch cache
+      window.location.assign(json.redirectTo);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed. Please try again.');
-    } finally {
       setLoading(false);
     }
   }
@@ -422,10 +385,11 @@ export function AuthClient() {
                   </label>
                   <input
                     id="login-email"
-                    type="email"
+                    type="text"
+                    autoComplete="username"
                     required
                     className="inputField"
-                    placeholder="owner@yourgym.com"
+                    placeholder="owner@yourgym.com or admin@gymkhatabook"
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                   />
