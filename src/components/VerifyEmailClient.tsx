@@ -65,7 +65,6 @@ export function VerifyEmailClient({ initialEmail }: VerifyEmailClientProps) {
       const json = (await res.json()) as {
         success?: boolean;
         sessionEstablished?: boolean;
-        isSuperAdmin?: boolean;
         error?: string;
       };
 
@@ -77,9 +76,9 @@ export function VerifyEmailClient({ initialEmail }: VerifyEmailClientProps) {
 
       setSuccess('Email verified successfully! Opening your account...');
       if (json.sessionEstablished) {
-        router.push(json.isSuperAdmin ? '/super-admin' : '/dashboard');
+        router.push('/dashboard');
       } else {
-        router.push('/auth?mode=login&verified=1');
+        router.push('/auth?tab=login&verified=1');
       }
       router.refresh();
     } catch (err) {

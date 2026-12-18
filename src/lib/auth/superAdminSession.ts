@@ -1,20 +1,27 @@
 import { cookies } from 'next/headers';
-import { getConfiguredSuperAdminId, isSuperAdminEmail } from '@/lib/utils/gym';
 
 export const SUPER_ADMIN_COOKIE_NAME = 'gkb_super_admin';
 export const SUPER_ADMIN_SESSION_TTL_SECONDS = 60 * 60 * 24; // 24 hours
 
 interface SuperAdminPayload {
-  email: string;
+  adminId: string;
   role: 'super_admin';
   exp: number;
 }
 
+export function getConfiguredSuperAdminId(): string {
+  return (process.env.SUPER_ADMIN_ID?.trim() || 'gymkhatabooksuperadmin').toLowerCase();
+}
+
+function getConfiguredSuperAdminPassword(): string {
+  return process.env.SUPER_ADMIN_PASSWORD?.trim() || 'Victus@2024#GymKhataBook';
+}
+
 function getSigningSecret(): string {
   return (
-    process.env.SUPER_ADMIN_SESSION_SECRET?.trim() ||
+    process.env.SUPER_ADMIN_COOKIE_SECRET?.trim() ||
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    process.env.SUPER_ADMIN_PASSWORD?.trim() ||
+    getConfiguredSuperAdminPassword() ||
     'gym-khatabook-super-admin-fallback'
   );
 }
@@ -29,7 +36,8 @@ function toBase64Url(bytes: Uint8Array): string {
 
 function fromBase64Url(str: string): Uint8Array | null {
   try {
-    const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
+    const padded =
+      str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
     const binary = atob(padded);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i += 1) {
@@ -50,37 +58,46 @@ function constantTimeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
   return diff === 0;
 }
 
-async function importHmacKey(): Promise<CryptoKey> {
+async function constantTimeEqualStrings(a: string, b: string): Promise<boolean> {
   const encoder = new TextEncoder();
-  return crypto.subtle.importKey(
+  const [hashA, hashB] = await Promise.all([
+    crypto.subtle.digest('SHA-256', encoder.encode(a)),
+    crypto.subtle.digest('SHA-256', encoder.encode(b)),
+  ]);
+  return constantTimeEqualBytes(new Uint8Array(hashA), new Uint8Array(hashB));
+}
+
+async function signString(data: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
     'raw',
-    encoder.encode(getSigningSecret()),
+    new TextEncoder().encode(getSigningSecret()),
     { name: 'HMAC', hash: 'SHA-256' },
     false,
     ['sign']
   );
-}
-
-async function signString(data: string): Promise<string> {
-  const key = await importHmacKey();
   const sigBuffer = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(data));
   return toBase64Url(new Uint8Array(sigBuffer));
 }
 
-export async function verifySuperAdminPassword(inputPassword: string): Promise<boolean> {
-  const expected = process.env.SUPER_ADMIN_PASSWORD;
-  if (!expected || !inputPassword) return false;
-  const encoder = new TextEncoder();
-  const [inputHash, expectedHash] = await Promise.all([
-    crypto.subtle.digest('SHA-256', encoder.encode(inputPassword)),
-    crypto.subtle.digest('SHA-256', encoder.encode(expected)),
+export async function verifySuperAdminCredentials(
+  inputId: string,
+  inputPassword: string
+): Promise<boolean> {
+  const normalizedId = inputId.trim().toLowerCase();
+  const expectedId = getConfiguredSuperAdminId();
+  const expectedPassword = getConfiguredSuperAdminPassword();
+
+  const [idMatches, passwordMatches] = await Promise.all([
+    constantTimeEqualStrings(normalizedId, expectedId),
+    constantTimeEqualStrings(inputPassword, expectedPassword),
   ]);
-  return constantTimeEqualBytes(new Uint8Array(inputHash), new Uint8Array(expectedHash));
+
+  return idMatches && passwordMatches;
 }
 
-export async function createSuperAdminSessionToken(email: string): Promise<string> {
+export async function createSuperAdminSessionToken(adminId: string): Promise<string> {
   const payload: SuperAdminPayload = {
-    email: email.trim().toLowerCase(),
+    adminId: adminId.trim().toLowerCase(),
     role: 'super_admin',
     exp: Date.now() + SUPER_ADMIN_SESSION_TTL_SECONDS * 1000,
   };
@@ -114,14 +131,11 @@ export async function verifySuperAdminSessionToken(
       parsed.role !== 'super_admin' ||
       typeof parsed.exp !== 'number' ||
       parsed.exp <= Date.now() ||
-      !isSuperAdminEmail(parsed.email)
+      parsed.adminId.trim().toLowerCase() !== getConfiguredSuperAdminId()
     ) {
       return null;
     }
-    return {
-      ...parsed,
-      email: getConfiguredSuperAdminId() ?? parsed.email,
-    };
+    return parsed;
   } catch {
     return null;
   }

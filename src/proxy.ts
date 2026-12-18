@@ -1,31 +1,8 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import {
-  SUPER_ADMIN_COOKIE_NAME,
-  verifySuperAdminSessionToken,
-} from '@/lib/auth/superAdminSession';
-import { isSuperAdminEmail } from '@/lib/utils/gym';
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-
-  // 1. Check Super Admin signed HttpOnly session first (bypasses gyms & email verification checks)
-  const superAdminToken = request.cookies.get(SUPER_ADMIN_COOKIE_NAME)?.value;
-  const superAdminSession = await verifySuperAdminSessionToken(superAdminToken);
-
-  if (superAdminSession) {
-    if (!pathname.startsWith('/super-admin')) {
-      const adminUrl = request.nextUrl.clone();
-      adminUrl.pathname = '/super-admin';
-      adminUrl.search = '';
-      return NextResponse.redirect(adminUrl);
-    }
-    return NextResponse.next({
-      request: {
-        headers: request.headers,
-      },
-    });
-  }
 
   // Fast-path: if no Supabase auth cookies exist, redirect immediately without any network call
   const hasSupabaseCookie = request.cookies
@@ -72,7 +49,6 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Always verify authenticity via supabase.auth.getUser() instead of trusting getSession().user
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -85,27 +61,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  const isSupabaseSuperAdmin = isSuperAdminEmail(user.email);
-
-  if (isSupabaseSuperAdmin && !pathname.startsWith('/super-admin')) {
-    const adminUrl = request.nextUrl.clone();
-    adminUrl.pathname = '/super-admin';
-    adminUrl.search = '';
-    return NextResponse.redirect(adminUrl);
-  }
-
-  // Normal gym owners cannot access /super-admin
-  if (!isSupabaseSuperAdmin && pathname.startsWith('/super-admin')) {
-    const dashUrl = request.nextUrl.clone();
-    dashUrl.pathname = '/dashboard';
-    dashUrl.search = '';
-    return NextResponse.redirect(dashUrl);
-  }
-
   return response;
 }
 
-// Strictly match only protected app routes; static assets (/logo.png, /favicon.png, /_next/*, CSS, fonts) and public routes bypass proxy completely.
+// Protect Gym Owner routes only; /super-admin, /api/super-admin/*, public pages, and static assets are never forced through Supabase email auth.
 export const config = {
-  matcher: ['/dashboard/:path*', '/super-admin/:path*', '/subscription-expired/:path*'],
+  matcher: ['/dashboard/:path*', '/subscription-expired/:path*'],
 };

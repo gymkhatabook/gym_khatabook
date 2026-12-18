@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { createAdminClient, createServerSupabaseClient } from '@/lib/supabase/server';
 import { findAuthUserByEmail, verifyOtpHash } from '@/lib/auth/otp';
 import type { OtpEmailPurpose } from '@/lib/email/brevo';
-import { isSuperAdminEmail } from '@/lib/utils/gym';
 
 const ALLOWED_PURPOSES: OtpEmailPurpose[] = ['signup_verification', 'password_reset'];
 
@@ -179,7 +178,6 @@ export async function POST(request: Request) {
       purpose,
       email,
       sessionEstablished,
-      isSuperAdmin: isSuperAdminEmail(email),
     });
   } catch (error) {
     console.error('Verify OTP API error:', error);

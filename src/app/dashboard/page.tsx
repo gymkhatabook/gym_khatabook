@@ -3,8 +3,7 @@ import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { endOfMonth, format, startOfMonth } from 'date-fns';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { getSuperAdminSessionFromCookies } from '@/lib/auth/superAdminSession';
-import { isGymSubscriptionLocked, isSuperAdminEmail } from '@/lib/utils/gym';
+import { isGymSubscriptionLocked } from '@/lib/utils/gym';
 import { DashboardClient } from '@/components/DashboardClient';
 import { DashboardSkeleton } from '@/components/SkeletonLoader';
 import {
@@ -20,11 +19,6 @@ async function DashboardContent() {
   // Opt into per-request dynamic rendering before accessing cookies or Date.now()
   await connection();
 
-  const adminSession = await getSuperAdminSessionFromCookies();
-  if (adminSession) {
-    redirect('/super-admin');
-  }
-
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
@@ -32,9 +26,6 @@ async function DashboardContent() {
 
   if (!user) {
     redirect('/auth?tab=login');
-  }
-  if (isSuperAdminEmail(user.email)) {
-    redirect('/super-admin');
   }
   if (!user.email_confirmed_at) {
     redirect(`/auth/verify?email=${encodeURIComponent(user.email ?? '')}`);

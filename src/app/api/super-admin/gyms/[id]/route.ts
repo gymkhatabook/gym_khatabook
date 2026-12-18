@@ -1,11 +1,7 @@
 import { NextResponse } from 'next/server';
-import { createAdminClient, createServerSupabaseClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/server';
 import { getSuperAdminSessionFromCookies } from '@/lib/auth/superAdminSession';
-import {
-  isSuperAdminEmail,
-  isValidIndianPhone,
-  normalizeIndianPhone,
-} from '@/lib/utils/gym';
+import { isValidIndianPhone, normalizeIndianPhone } from '@/lib/utils/gym';
 import type { SubscriptionStatus } from '@/types/database';
 
 const ALLOWED_STATUSES: SubscriptionStatus[] = ['free', 'active', 'expired', 'suspended'];
@@ -17,17 +13,10 @@ export async function PATCH(
   try {
     const adminSession = await getSuperAdminSessionFromCookies();
     if (!adminSession) {
-      const supabase = await createServerSupabaseClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user || !isSuperAdminEmail(user.email)) {
-        return NextResponse.json(
-          { error: 'Unauthorized: Super Admin access required.' },
-          { status: 403 }
-        );
-      }
+      return NextResponse.json(
+        { error: 'Unauthorized: Super Admin authentication required.' },
+        { status: 401 }
+      );
     }
 
     const { id } = await context.params;

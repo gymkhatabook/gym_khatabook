@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { FaqAccordion } from '@/components/FaqAccordion';
+import { LandingNavbar } from '@/components/LandingNavbar';
 import styles from './page.module.css';
 
 const PAIN_POINTS = [
@@ -78,30 +79,7 @@ export default function LandingPage() {
   return (
     <div className={styles.page}>
       {/* Sticky Top Navbar */}
-      <header className={styles.navbar}>
-        <div className={`container ${styles.navInner}`}>
-          <BrandLogo href="/" />
-          <nav className={styles.navLinks} aria-label="Primary navigation">
-            <a href="#features" className={styles.navLink}>
-              Features
-            </a>
-            <a href="#pricing" className={styles.navLink}>
-              Pricing
-            </a>
-            <a href="#faq" className={styles.navLink}>
-              FAQ
-            </a>
-            <Link href="/auth?tab=login" prefetch={true} className={styles.navSignIn}>
-              Sign In
-            </Link>
-          </nav>
-          <div className={styles.navMobileActions}>
-            <Link href="/auth?tab=login" prefetch={true} className={styles.navSignInMobile}>
-              Sign In
-            </Link>
-          </div>
-        </div>
-      </header>
+      <LandingNavbar />
 
       <main>
         {/* Hero Section */}

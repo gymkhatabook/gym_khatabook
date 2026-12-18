@@ -19,13 +19,13 @@ import styles from '@/app/super-admin/super-admin.module.css';
 
 interface SuperAdminClientProps {
   initialGyms: SuperAdminGymRow[];
-  adminEmail: string;
+  adminId: string;
   initialNowMs: number;
 }
 
 export function SuperAdminClient({
   initialGyms,
-  adminEmail,
+  adminId,
   initialNowMs,
 }: SuperAdminClientProps) {
   const router = useRouter();
@@ -140,8 +140,8 @@ export function SuperAdminClient({
   async function handleSignOut() {
     setSigningOut(true);
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-      router.push('/auth?tab=login');
+      await fetch('/api/super-admin/logout', { method: 'POST' });
+      router.refresh();
     } catch {
       setSigningOut(false);
     }
@@ -161,7 +161,7 @@ export function SuperAdminClient({
           <div className={styles.headerRight}>
             <span className={styles.adminPill}>
               <ShieldAlert size={14} />
-              <span>Super Admin • {adminEmail}</span>
+              <span>Founders Only • {adminId}</span>
             </span>
             <button
               type="button"
@@ -181,7 +181,7 @@ export function SuperAdminClient({
           <div>
             <h1 className={styles.title}>Registered Gyms Console</h1>
             <p className={styles.subtitle}>
-              Manage gym owner profiles and subscription status. User IDs are read-only.
+              Gym KhataBook Internal Access - Founders Only • User IDs are read-only.
             </p>
           </div>
           <div className={styles.privacyNotice}>

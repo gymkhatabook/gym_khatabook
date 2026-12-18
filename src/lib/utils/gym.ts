@@ -144,18 +144,6 @@ export function isGymSubscriptionLocked(
   return false;
 }
 
-export function getConfiguredSuperAdminId(): string | null {
-  const configured = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
-  return configured || null;
-}
-
-export function isSuperAdminEmail(email: string | undefined | null): boolean {
-  if (!email) return false;
-  const configured = getConfiguredSuperAdminId();
-  if (!configured) return false;
-  return email.trim().toLowerCase() === configured;
-}
-
 export function maskEmail(email: string): string {
   const [local, domain] = email.split('@');
   if (!local || !domain) return email;

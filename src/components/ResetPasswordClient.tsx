@@ -120,7 +120,6 @@ export function ResetPasswordClient() {
       const json = (await res.json()) as {
         success?: boolean;
         sessionEstablished?: boolean;
-        isSuperAdmin?: boolean;
         error?: string;
       };
 
@@ -132,9 +131,9 @@ export function ResetPasswordClient() {
 
       setSuccess('Password updated! Redirecting...');
       if (json.sessionEstablished) {
-        router.push(json.isSuperAdmin ? '/super-admin' : '/dashboard');
+        router.push('/dashboard');
       } else {
-        router.push('/auth?mode=login&reset=1');
+        router.push('/auth?tab=login&reset=1');
       }
       router.refresh();
     } catch (err) {

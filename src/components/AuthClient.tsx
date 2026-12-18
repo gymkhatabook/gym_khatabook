@@ -263,7 +263,6 @@ export function AuthClient() {
       const json = (await res.json()) as {
         success?: boolean;
         sessionEstablished?: boolean;
-        isSuperAdmin?: boolean;
         error?: string;
       };
 
@@ -275,7 +274,7 @@ export function AuthClient() {
 
       setSuccessMsg('Password updated! Redirecting you now...');
       if (json.sessionEstablished) {
-        router.push(json.isSuperAdmin ? '/super-admin' : '/dashboard');
+        router.push('/dashboard');
         router.refresh();
       } else {
         setLoginEmail(target);
@@ -385,11 +384,11 @@ export function AuthClient() {
                   </label>
                   <input
                     id="login-email"
-                    type="text"
-                    autoComplete="username"
+                    type="email"
+                    autoComplete="email"
                     required
                     className="inputField"
-                    placeholder="owner@yourgym.com or admin@gymkhatabook"
+                    placeholder="owner@yourgym.com"
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                   />
