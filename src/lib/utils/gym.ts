@@ -53,6 +53,13 @@ export function getTodayIsoDate(): string {
   return format(new Date(), 'yyyy-MM-dd');
 }
 
+export function resolveIsoDateOrToday(dateStr: string | null | undefined): string {
+  if (!dateStr) return getTodayIsoDate();
+  const parsed = parseISO(dateStr.trim());
+  if (!isValid(parsed)) return getTodayIsoDate();
+  return format(parsed, 'yyyy-MM-dd');
+}
+
 export function getDaysUntilExpiry(
   expiryDateIso: string,
   referenceDate: Date = new Date()

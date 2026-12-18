@@ -45,12 +45,34 @@ export async function POST(request: Request) {
       phone?: string;
       specialization?: string;
       shift_timing?: string;
+      salary?: number | string | null;
+      optional_details?: string | null;
     };
 
     const name = body.name?.trim() ?? '';
     const phoneDigits = normalizeIndianPhone(body.phone ?? '');
     const specialization = body.specialization?.trim() ?? '';
     const shiftTiming = body.shift_timing?.trim() ?? '';
+    const rawSalary = body.salary;
+    const optionalDetailsRaw =
+      typeof body.optional_details === 'string' ? body.optional_details.trim() : '';
+    const optionalDetails = optionalDetailsRaw ? optionalDetailsRaw : null;
+
+    let salaryValue: number | null = null;
+    if (
+      rawSalary !== undefined &&
+      rawSalary !== null &&
+      String(rawSalary).trim() !== ''
+    ) {
+      const parsed = Number(rawSalary);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        return NextResponse.json(
+          { error: 'Please enter a valid non-negative salary amount.' },
+          { status: 400 }
+        );
+      }
+      salaryValue = Math.round(parsed * 100) / 100;
+    }
 
     if (!name || name.length < 2) {
       return NextResponse.json({ error: 'Trainer name is required.' }, { status: 400 });
@@ -70,6 +92,8 @@ export async function POST(request: Request) {
         phone: phoneDigits,
         specialization,
         shift_timing: shiftTiming,
+        salary: salaryValue,
+        optional_details: optionalDetails,
         is_active: true,
       })
       .select(TRAINER_SELECT_COLUMNS)

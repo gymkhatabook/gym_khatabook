@@ -79,6 +79,8 @@ export interface Trainer {
   phone: string;
   specialization: string;
   shift_timing: string;
+  salary: number | null;
+  optional_details: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -106,7 +108,7 @@ export const PAYMENT_SUMMARY_COLUMNS =
   'id, member_id, amount, plan_months, payment_type, paid_at' as const;
 
 export const TRAINER_SELECT_COLUMNS =
-  'id, gym_id, name, phone, specialization, shift_timing, is_active, created_at, updated_at' as const;
+  'id, gym_id, name, phone, specialization, shift_timing, salary, optional_details, is_active, created_at, updated_at' as const;
 
 export const GYM_SHIFT_SELECT_COLUMNS =
   'id, gym_id, name, start_time, end_time, notes, is_active, created_at, updated_at' as const;

@@ -30,6 +30,8 @@ export async function PATCH(
       phone?: string;
       specialization?: string;
       shift_timing?: string;
+      salary?: number | string | null;
+      optional_details?: string | null;
       is_active?: boolean;
     };
 
@@ -75,6 +77,29 @@ export async function PATCH(
     const nextActive =
       body.is_active !== undefined ? Boolean(body.is_active) : existing.is_active;
 
+    let nextSalary: number | null = existing.salary;
+    if (body.salary !== undefined) {
+      if (body.salary === null || String(body.salary).trim() === '') {
+        nextSalary = null;
+      } else {
+        const parsed = Number(body.salary);
+        if (!Number.isFinite(parsed) || parsed < 0) {
+          return NextResponse.json(
+            { error: 'Please enter a valid non-negative salary amount.' },
+            { status: 400 }
+          );
+        }
+        nextSalary = Math.round(parsed * 100) / 100;
+      }
+    }
+
+    let nextOptionalDetails: string | null = existing.optional_details;
+    if (body.optional_details !== undefined) {
+      const trimmedOptional =
+        typeof body.optional_details === 'string' ? body.optional_details.trim() : '';
+      nextOptionalDetails = trimmedOptional ? trimmedOptional : null;
+    }
+
     if (!nextName || nextName.length < 2) {
       return NextResponse.json({ error: 'Trainer name is required.' }, { status: 400 });
     }
@@ -92,6 +117,8 @@ export async function PATCH(
         phone: nextPhone,
         specialization: nextSpec,
         shift_timing: nextShift,
+        salary: nextSalary,
+        optional_details: nextOptionalDetails,
         is_active: nextActive,
       })
       .eq('id', id)

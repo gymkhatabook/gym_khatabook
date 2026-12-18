@@ -3,7 +3,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Archive,
   ArchiveRestore,
   BarChart3,
   CalendarClock,
@@ -40,12 +39,13 @@ import {
   hasActiveProSubscription,
   isValidIndianPhone,
   normalizeIndianPhone,
+  resolveIsoDateOrToday,
 } from '@/lib/utils/gym';
 import type { Gym, GymShift, Member, MemberPayment, Trainer } from '@/types/database';
 import styles from '@/app/dashboard/dashboard.module.css';
 
 type DashboardTab = 'members' | 'trainers' | 'shifts' | 'reports';
-type MemberFilterTab = 'all' | 'active' | 'expiring' | 'expired' | 'deactivated' | 'archived';
+type MemberFilterTab = 'all' | 'active' | 'expiring' | 'expired';
 type PlanPreset = '1' | '3' | '6' | '12' | 'custom';
 type PaymentSlice = Pick<
   MemberPayment,
@@ -90,6 +90,8 @@ export function DashboardClient({
   const [showAddModal, setShowAddModal] = useState(false);
   const [renewMember, setRenewMember] = useState<Member | null>(null);
   const [editMember, setEditMember] = useState<Member | null>(null);
+  const [deleteConfirmMember, setDeleteConfirmMember] = useState<Member | null>(null);
+  const [deletingMember, setDeletingMember] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
 
   // Trainer Modal
@@ -99,6 +101,8 @@ export function DashboardClient({
   const [trainerPhone, setTrainerPhone] = useState('');
   const [trainerSpec, setTrainerSpec] = useState('');
   const [trainerShiftTiming, setTrainerShiftTiming] = useState('');
+  const [trainerSalary, setTrainerSalary] = useState('');
+  const [trainerOptionalDetails, setTrainerOptionalDetails] = useState('');
 
   // Shift Modal
   const [showShiftModal, setShowShiftModal] = useState(false);
@@ -158,6 +162,7 @@ export function DashboardClient({
       showAddModal ||
       Boolean(renewMember) ||
       Boolean(editMember) ||
+      Boolean(deleteConfirmMember) ||
       showTrainerModal ||
       showShiftModal ||
       showPaywall;
@@ -172,6 +177,7 @@ export function DashboardClient({
     showAddModal,
     renewMember,
     editMember,
+    deleteConfirmMember,
     showTrainerModal,
     showShiftModal,
     showPaywall,
@@ -232,12 +238,10 @@ export function DashboardClient({
   const filteredMembers = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
 
-    return members.filter((m) => {
+    const list = members.filter((m) => {
       const daysLeft = getDaysUntilExpiryFromIso(m.expiry_date, todayIso);
 
-      if (memberFilterTab === 'archived') {
-        if (!m.is_archived) return false;
-      } else if (memberFilterTab === 'all') {
+      if (memberFilterTab === 'all') {
         if (m.is_archived && !q) return false;
       } else if (memberFilterTab === 'active') {
         if (m.is_archived || !m.is_active || daysLeft < 0) return false;
@@ -245,13 +249,17 @@ export function DashboardClient({
         if (m.is_archived || !m.is_active || daysLeft < 0 || daysLeft > 5) return false;
       } else if (memberFilterTab === 'expired') {
         if (m.is_archived || !m.is_active || daysLeft >= 0) return false;
-      } else if (memberFilterTab === 'deactivated') {
-        if (m.is_archived || m.is_active) return false;
       }
 
       if (!q) return true;
       return m.name.toLowerCase().includes(q) || m.whatsapp_number.includes(q);
     });
+
+    if (memberFilterTab === 'expiring') {
+      return [...list].sort((a, b) => a.expiry_date.localeCompare(b.expiry_date));
+    }
+
+    return list;
   }, [members, deferredSearch, memberFilterTab, todayIso]);
 
   function resolvePlanMonths(preset: PlanPreset, customVal: string): number {
@@ -532,7 +540,7 @@ export function DashboardClient({
   function openRenewModal(member: Member) {
     setFormError(null);
     setRenewMember(member);
-    setRenewStartDate(todayIso);
+    setRenewStartDate(resolveIsoDateOrToday(member.expiry_date));
     setRenewPreset('1');
     setRenewCustomMonths('2');
     setRenewAmountPaid(String(member.renewal_amount || ''));
@@ -650,6 +658,8 @@ export function DashboardClient({
     setTrainerPhone('');
     setTrainerSpec('');
     setTrainerShiftTiming('');
+    setTrainerSalary('');
+    setTrainerOptionalDetails('');
     setShowTrainerModal(true);
   }
 
@@ -660,6 +670,10 @@ export function DashboardClient({
     setTrainerPhone(trainer.phone);
     setTrainerSpec(trainer.specialization);
     setTrainerShiftTiming(trainer.shift_timing);
+    setTrainerSalary(
+      trainer.salary !== null && trainer.salary !== undefined ? String(trainer.salary) : ''
+    );
+    setTrainerOptionalDetails(trainer.optional_details ?? '');
     setShowTrainerModal(true);
   }
 
@@ -672,6 +686,19 @@ export function DashboardClient({
       setFormError('Please enter a valid 10-digit Indian phone number.');
       return;
     }
+
+    const trimmedSalary = trainerSalary.trim();
+    let parsedSalary: number | null = null;
+    if (trimmedSalary !== '') {
+      const numericSalary = Number(trimmedSalary);
+      if (!Number.isFinite(numericSalary) || numericSalary < 0) {
+        setFormError('Please enter a valid non-negative salary amount.');
+        return;
+      }
+      parsedSalary = Math.round(numericSalary * 100) / 100;
+    }
+
+    const trimmedOptional = trainerOptionalDetails.trim();
 
     setSubmitting(true);
     try {
@@ -688,6 +715,8 @@ export function DashboardClient({
           phone: cleanPhone,
           specialization: trainerSpec.trim(),
           shift_timing: trainerShiftTiming.trim(),
+          salary: parsedSalary,
+          optional_details: trimmedOptional === '' ? null : trimmedOptional,
         }),
       });
 
@@ -1062,67 +1091,6 @@ export function DashboardClient({
         {/* TAB 1: MEMBERS */}
         {mainTab === 'members' && (
           <>
-            {/* 5-Day Expiring Reminders Section */}
-            <section className={`card ${styles.sectionCard}`}>
-              <div className={styles.sectionHeader}>
-                <div className={styles.sectionTitleWrap}>
-                  <MessageCircle size={20} style={{ color: 'var(--accent-whatsapp)' }} />
-                  <h2 className={styles.sectionTitle}>Expiring Soon — WhatsApp Reminders</h2>
-                  <span className={styles.countBadge}>{expiringMembers.length}</span>
-                </div>
-                <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                  Due today or within 5 days
-                </span>
-              </div>
-
-              {expiringMembers.length === 0 ? (
-                <div className={styles.emptyState}>
-                  No active members expiring in the next 5 days. You are all caught up!
-                </div>
-              ) : (
-                <div className={styles.expiringList}>
-                  {expiringMembers.map((member) => {
-                    const daysLeft = getDaysUntilExpiryFromIso(member.expiry_date, todayIso);
-                    const sent = Boolean(member.last_reminder_sent_at);
-                    return (
-                      <div key={member.id} className={styles.expiringItem}>
-                        <div className={styles.expiringInfo}>
-                          <span className={styles.expiringName}>{member.name}</span>
-                          <span className={styles.expiringMeta}>
-                            <span className={styles.expiringUrgent}>
-                              {daysLeft === 0
-                                ? 'Expires today'
-                                : `Expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`}
-                            </span>{' '}
-                            ({formatReadableDate(member.expiry_date)}) • Renewal:{' '}
-                            <strong>{formatINR(Number(member.renewal_amount))}</strong>
-                          </span>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => handleSendWhatsAppReminder(member)}
-                          className={sent ? 'btnWhatsAppSent' : 'btnWhatsApp'}
-                        >
-                          {sent ? (
-                            <>
-                              <CheckCircle2 size={15} />
-                              <span>Sent ✓</span>
-                            </>
-                          ) : (
-                            <>
-                              <MessageCircle size={15} />
-                              <span>Send Reminder</span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-
             {/* Member Khata Directory & Search */}
             <section className={`card ${styles.sectionCard}`}>
               <div className={styles.sectionHeader}>
@@ -1150,11 +1118,13 @@ export function DashboardClient({
                     [
                       { id: 'all', label: 'All Members' },
                       { id: 'active', label: 'Active' },
-                      { id: 'expiring', label: 'Expiring Soon' },
+                      { id: 'expiring', label: 'Expiring Soon', count: expiringMembers.length },
                       { id: 'expired', label: 'Expired' },
-                      { id: 'deactivated', label: 'Deactivated' },
-                      { id: 'archived', label: 'Archived' },
-                    ] as const
+                    ] as ReadonlyArray<{
+                      id: MemberFilterTab;
+                      label: string;
+                      count?: number;
+                    }>
                   ).map((tab) => (
                     <button
                       key={tab.id}
@@ -1166,7 +1136,10 @@ export function DashboardClient({
                         memberFilterTab === tab.id ? styles.filterTabActive : ''
                       }`}
                     >
-                      {tab.label}
+                      <span>{tab.label}</span>
+                      {typeof tab.count === 'number' && (
+                        <span className={styles.filterTabCount}>{tab.count}</span>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -1176,7 +1149,9 @@ export function DashboardClient({
                 <div className={styles.emptyState}>
                   {members.length === 0
                     ? 'No members added yet. Click "Add Member" to add your first member!'
-                    : 'No matching members found for this search or filter.'}
+                    : memberFilterTab === 'expiring' && !deferredSearch.trim()
+                      ? 'No active members expiring in the next 5 days. You are all caught up!'
+                      : 'No matching members found for this search or filter.'}
                 </div>
               ) : (
                 <div className={styles.tableScrollWrap}>
@@ -1227,10 +1202,17 @@ export function DashboardClient({
                                         : 'btnWhatsApp'
                                     } ${styles.tableSmallBtn}`}
                                   >
-                                    <MessageCircle size={13} />
-                                    <span>
-                                      {member.last_reminder_sent_at ? 'Sent ✓' : 'Send Reminder'}
-                                    </span>
+                                    {member.last_reminder_sent_at ? (
+                                      <>
+                                        <CheckCircle2 size={13} />
+                                        <span>Sent ✓</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <MessageCircle size={13} />
+                                        <span>Send Reminder</span>
+                                      </>
+                                    )}
                                   </button>
                                 ) : (
                                   <a
@@ -1298,57 +1280,38 @@ export function DashboardClient({
                                   <span>Edit</span>
                                 </button>
 
-                                {!member.is_archived && (
+                                {!member.is_archived && !member.is_active && (
                                   <button
                                     type="button"
-                                    onClick={() =>
-                                      handleMemberStatusAction(
-                                        member,
-                                        member.is_active ? 'deactivate' : 'activate'
-                                      )
-                                    }
+                                    onClick={() => handleMemberStatusAction(member, 'activate')}
                                     className={`btnSecondary ${styles.tableSmallBtn}`}
                                   >
-                                    {member.is_active ? (
-                                      <>
-                                        <PauseCircle size={12} />
-                                        <span>Deactivate</span>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <PlayCircle size={12} />
-                                        <span>Activate</span>
-                                      </>
-                                    )}
+                                    <PlayCircle size={12} />
+                                    <span>Activate</span>
                                   </button>
                                 )}
 
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleMemberStatusAction(
-                                      member,
-                                      member.is_archived ? 'unarchive' : 'archive'
-                                    )
-                                  }
-                                  className={
-                                    member.is_archived
-                                      ? `btnSecondary ${styles.tableSmallBtn}`
-                                      : styles.tableDangerBtn
-                                  }
-                                >
-                                  {member.is_archived ? (
-                                    <>
-                                      <ArchiveRestore size={12} />
-                                      <span>Restore</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Archive size={12} />
-                                      <span>Archive</span>
-                                    </>
-                                  )}
-                                </button>
+                                {member.is_archived ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleMemberStatusAction(member, 'unarchive')
+                                    }
+                                    className={`btnSecondary ${styles.tableSmallBtn}`}
+                                  >
+                                    <ArchiveRestore size={12} />
+                                    <span>Restore</span>
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeleteConfirmMember(member)}
+                                    className={styles.tableDangerBtn}
+                                  >
+                                    <Trash2 size={12} />
+                                    <span>Delete</span>
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -1414,7 +1377,24 @@ export function DashboardClient({
                           {trainer.shift_timing || 'Flexible'}
                         </span>
                       </div>
+                      <div>
+                        <span className={styles.detailLabel}>Salary</span>
+                        <span className={styles.detailValue}>
+                          {trainer.salary !== null && trainer.salary !== undefined
+                            ? formatINR(Number(trainer.salary))
+                            : 'Not set'}
+                        </span>
+                      </div>
                     </div>
+
+                    {trainer.optional_details && (
+                      <div
+                        className={styles.memberAddress}
+                        title={trainer.optional_details}
+                      >
+                        Optional: {trainer.optional_details}
+                      </div>
+                    )}
 
                     <div className={styles.memberActions}>
                       <button
@@ -2337,6 +2317,33 @@ export function DashboardClient({
                 />
               </div>
 
+              <div>
+                <label className="fieldLabel">Salary</label>
+                <div className={styles.phoneWrap}>
+                  <span className={styles.phonePrefix}>₹</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    className={styles.phoneInput}
+                    placeholder="15000 (optional)"
+                    value={trainerSalary}
+                    onChange={(e) => setTrainerSalary(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="fieldLabel">Optional</label>
+                <textarea
+                  rows={2}
+                  className="inputField"
+                  placeholder="Optional extra details (notes, certifications, etc.)"
+                  value={trainerOptionalDetails}
+                  onChange={(e) => setTrainerOptionalDetails(e.target.value)}
+                />
+              </div>
+
               <div className={styles.modalActions}>
                 <button
                   type="button"
@@ -2346,7 +2353,7 @@ export function DashboardClient({
                   Cancel
                 </button>
                 <button type="submit" disabled={submitting} className="btnPrimary">
-                  {submitting ? 'Saving...' : editingTrainer ? 'Save Trainer' : 'Add Trainer'}
+                  {submitting ? 'Saving...' : editingTrainer ? 'Save' : 'Add Trainer'}
                 </button>
               </div>
             </form>
@@ -2441,6 +2448,63 @@ export function DashboardClient({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Member Confirmation Modal */}
+      {deleteConfirmMember && (
+        <div className={styles.modalBackdrop} role="dialog" aria-modal="true">
+          <div className={`card ${styles.modalCard} ${styles.deleteModalCard}`}>
+            <div className={styles.modalHeader}>
+              <h2 className={styles.modalTitle}>Delete Member?</h2>
+              <button
+                type="button"
+                disabled={deletingMember}
+                onClick={() => setDeleteConfirmMember(null)}
+                className="btnSecondary"
+                style={{ padding: '6px 10px' }}
+                aria-label="Close modal"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className={styles.deleteWarningBox}>
+              Are you sure you want to delete{' '}
+              <strong style={{ color: '#FFFFFF' }}>{deleteConfirmMember.name}</strong> (+91{' '}
+              {deleteConfirmMember.whatsapp_number})? They will be removed from your active
+              member list while keeping permanent payment history intact.
+            </div>
+
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                disabled={deletingMember}
+                onClick={() => setDeleteConfirmMember(null)}
+                className="btnSecondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingMember}
+                onClick={async () => {
+                  const target = deleteConfirmMember;
+                  setDeletingMember(true);
+                  try {
+                    await handleMemberStatusAction(target, 'archive');
+                  } finally {
+                    setDeletingMember(false);
+                    setDeleteConfirmMember(null);
+                  }
+                }}
+                className={styles.dangerSolidBtn}
+              >
+                <Trash2 size={15} />
+                <span>{deletingMember ? 'Deleting...' : 'Delete'}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

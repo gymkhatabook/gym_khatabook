@@ -89,6 +89,8 @@ create table if not exists public.trainers (
   phone text not null,
   specialization text not null default '',
   shift_timing text not null default '',
+  salary numeric(10, 2) null check (salary is null or salary >= 0),
+  optional_details text null,
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
