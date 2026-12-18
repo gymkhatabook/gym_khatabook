@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import {
   isGymSubscriptionLocked,
@@ -106,6 +107,7 @@ export async function POST(request: Request) {
       );
     }
 
+    revalidatePath('/dashboard');
     return NextResponse.json({ trainer }, { status: 201 });
   } catch (error) {
     console.error('Add trainer error:', error);

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import {
   FREE_MEMBER_LIMIT,
@@ -205,6 +206,7 @@ export async function POST(request: Request) {
       paymentRecord = payData ?? null;
     }
 
+    revalidatePath('/dashboard');
     return NextResponse.json({ member: insertedMember, payment: paymentRecord }, { status: 201 });
   } catch (error) {
     console.error('Add member error:', error);

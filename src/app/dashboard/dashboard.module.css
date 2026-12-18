@@ -1,6 +1,8 @@
 .page {
   min-height: 100vh;
   background-color: var(--bg-primary);
+  overflow-x: hidden;
+  width: 100%;
 }
 
 /* Header */
@@ -103,6 +105,8 @@
   display: flex;
   flex-direction: column;
   gap: 26px;
+  min-width: 0;
+  width: 100%;
 }
 
 /* Top Action Row */
@@ -474,8 +478,10 @@
 
 .tableScrollWrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
   background-color: var(--bg-input);
@@ -722,8 +728,10 @@
 .modalCard {
   width: 100%;
   max-width: 540px;
-  max-height: 92vh;
+  max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 24px;
 }
 
@@ -772,12 +780,14 @@
   color: var(--text-muted);
   background-color: rgba(39, 39, 42, 0.45);
   border-right: 1px solid var(--border-subtle);
+  flex-shrink: 0;
 }
 
 .phoneInput {
   border: none;
   background: transparent;
   width: 100%;
+  min-width: 0;
   padding: 11px 12px;
   font-size: 0.95rem;
   color: var(--text-primary);
@@ -797,7 +807,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
 }
 
 .modalActions {
@@ -945,8 +956,9 @@
   }
 
   .headerRight {
-    width: 100%;
-    justify-content: space-between;
+    width: auto;
+    margin-left: auto;
+    justify-content: flex-end;
     gap: 8px;
   }
 
@@ -958,8 +970,28 @@
   }
 
   .main {
-    padding: 20px 0 56px;
-    gap: 20px;
+    padding: 18px 0 56px;
+    gap: 18px;
+  }
+
+  .topBarRow {
+    align-items: stretch;
+  }
+
+  .topBarRow > button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .pageHeading {
+    font-size: 1.32rem;
+    word-break: break-word;
+  }
+
+  .mainTabBtn {
+    min-height: 40px;
+    padding: 9px 13px;
+    font-size: 0.86rem;
   }
 
   .metricsGrid {
@@ -967,7 +999,30 @@
   }
 
   .sectionCard {
-    padding: 16px;
+    padding: 16px 14px;
+  }
+
+  .sectionTitleWrap {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .searchWrap {
+    max-width: 100%;
+    width: 100%;
+    flex: none;
+  }
+
+  .filterTab {
+    min-height: 36px;
+    padding: 7px 11px;
+    font-size: 0.8rem;
   }
 
   .twoCol {
@@ -985,14 +1040,33 @@
 
   .modalCard {
     padding: 18px 16px;
+    max-height: 90dvh;
+  }
+
+  .modalTitle {
+    font-size: 1.08rem;
   }
 
   .modalActions {
     flex-wrap: wrap;
   }
+
+  .modalActions > button {
+    flex: 1 1 120px;
+    min-height: 44px;
+  }
+
+  .profileActionRow > button {
+    min-height: 44px;
+  }
 }
 
-@media (max-width: 380px) {
+@media (max-width: 400px) {
+  .headerRight {
+    width: 100%;
+    justify-content: space-between;
+  }
+
   .memberDetails {
     grid-template-columns: 1fr;
   }

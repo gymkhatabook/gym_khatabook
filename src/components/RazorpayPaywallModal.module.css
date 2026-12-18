@@ -7,12 +7,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 16px;
+  overscroll-behavior: contain;
 }
 
 .modal {
   width: 100%;
   max-width: 480px;
+  max-height: 90vh;
+  max-height: 90dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 28px;
   position: relative;
   border-color: rgba(242, 125, 59, 0.55);
@@ -115,4 +120,23 @@
   text-align: center;
   font-size: 0.8rem;
   color: var(--text-dim);
+}
+
+@media (max-width: 480px) {
+  .backdrop {
+    padding: 12px;
+  }
+
+  .modal {
+    padding: 20px 16px;
+  }
+
+  .title {
+    font-size: 1.25rem;
+    padding-right: 34px;
+  }
+
+  .price {
+    font-size: 1.65rem;
+  }
 }

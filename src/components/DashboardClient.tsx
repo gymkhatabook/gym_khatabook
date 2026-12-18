@@ -97,6 +97,8 @@ export function DashboardClient({
   // Trainer Modal
   const [showTrainerModal, setShowTrainerModal] = useState(false);
   const [editingTrainer, setEditingTrainer] = useState<Trainer | null>(null);
+  const [deleteConfirmTrainer, setDeleteConfirmTrainer] = useState<Trainer | null>(null);
+  const [deletingTrainer, setDeletingTrainer] = useState(false);
   const [trainerName, setTrainerName] = useState('');
   const [trainerPhone, setTrainerPhone] = useState('');
   const [trainerSpec, setTrainerSpec] = useState('');
@@ -153,7 +155,11 @@ export function DashboardClient({
   const [formError, setFormError] = useState<string | null>(null);
 
   const isPro = hasActiveProSubscription(gym, nowMs);
-  const freeRemaining = Math.max(0, FREE_MEMBER_LIMIT - members.length);
+  const visibleMembers = useMemo(
+    () => members.filter((m) => !m.is_archived),
+    [members]
+  );
+  const freeRemaining = Math.max(0, FREE_MEMBER_LIMIT - visibleMembers.length);
 
   // Lock background page scroll whenever any modal is open
   useEffect(() => {
@@ -163,6 +169,7 @@ export function DashboardClient({
       Boolean(renewMember) ||
       Boolean(editMember) ||
       Boolean(deleteConfirmMember) ||
+      Boolean(deleteConfirmTrainer) ||
       showTrainerModal ||
       showShiftModal ||
       showPaywall;
@@ -178,6 +185,7 @@ export function DashboardClient({
     renewMember,
     editMember,
     deleteConfirmMember,
+    deleteConfirmTrainer,
     showTrainerModal,
     showShiftModal,
     showPaywall,
@@ -424,6 +432,7 @@ export function DashboardClient({
         setMonthlyPayments((prev) => [json.payment!, ...prev]);
       }
       setShowAddModal(false);
+      router.refresh();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Unable to add member.');
     } finally {
@@ -529,6 +538,7 @@ export function DashboardClient({
       setMembers((prev) =>
         prev.map((m) => (m.id === json.member!.id ? json.member! : m))
       );
+      router.refresh();
     } catch {
       setMembers((prev) =>
         prev.map((m) => (m.id === prevSnapshot.id ? prevSnapshot : m))
@@ -592,6 +602,7 @@ export function DashboardClient({
         setMonthlyPayments((prev) => [json.payment!, ...prev]);
       }
       setRenewMember(null);
+      router.refresh();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Unable to renew membership.');
     } finally {
@@ -643,6 +654,7 @@ export function DashboardClient({
         prev.map((m) => (m.id === json.member!.id ? json.member! : m))
       );
       setEditMember(null);
+      router.refresh();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Unable to save changes.');
     } finally {
@@ -745,6 +757,7 @@ export function DashboardClient({
         setTrainers((prev) => [json.trainer!, ...prev]);
       }
       setShowTrainerModal(false);
+      router.refresh();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Unable to save trainer.');
     } finally {
@@ -776,6 +789,7 @@ export function DashboardClient({
       setTrainers((prev) =>
         prev.map((t) => (t.id === json.trainer!.id ? json.trainer! : t))
       );
+      router.refresh();
     } catch {
       setTrainers((prev) =>
         prev.map((t) => (t.id === prevSnapshot.id ? prevSnapshot : t))
@@ -790,14 +804,23 @@ export function DashboardClient({
 
     try {
       const res = await fetch(`/api/trainers/${trainer.id}`, { method: 'DELETE' });
+      const json = (await res.json().catch(() => ({}))) as {
+        code?: string;
+        error?: string;
+      };
+      if (res.status === 402 && json.code === 'SUBSCRIPTION_EXPIRED') {
+        router.push('/subscription-expired');
+        return;
+      }
       if (!res.ok) {
         setTrainers(prevList);
-        const json = (await res.json().catch(() => ({}))) as { error?: string };
-        setActionError(json.error ?? 'Could not remove trainer.');
+        setActionError(json.error ?? 'Could not delete trainer.');
+        return;
       }
+      router.refresh();
     } catch {
       setTrainers(prevList);
-      setActionError('Network error while removing trainer.');
+      setActionError('Network error while deleting trainer.');
     }
   }
 
@@ -1041,7 +1064,7 @@ export function DashboardClient({
           >
             <Users size={16} />
             <span>Members</span>
-            <span className={styles.tabBadge}>{members.length}</span>
+            <span className={styles.tabBadge}>{visibleMembers.length}</span>
           </button>
 
           <button
@@ -1097,7 +1120,7 @@ export function DashboardClient({
                 <div className={styles.sectionTitleWrap}>
                   <Users size={20} style={{ color: 'var(--accent-orange)' }} />
                   <h2 className={styles.sectionTitle}>Member Khata &amp; Permanent History</h2>
-                  <span className={styles.countBadge}>{members.length} total</span>
+                  <span className={styles.countBadge}>{visibleMembers.length} total</span>
                 </div>
               </div>
 
@@ -1116,10 +1139,10 @@ export function DashboardClient({
                 <div className={styles.filterTabs} role="tablist" aria-label="Filter members">
                   {(
                     [
-                      { id: 'all', label: 'All Members' },
-                      { id: 'active', label: 'Active' },
+                      { id: 'all', label: 'All Members', count: visibleMembers.length },
+                      { id: 'active', label: 'Active', count: metrics.activeCount },
                       { id: 'expiring', label: 'Expiring Soon', count: expiringMembers.length },
-                      { id: 'expired', label: 'Expired' },
+                      { id: 'expired', label: 'Expired', count: metrics.expiredCount },
                     ] as ReadonlyArray<{
                       id: MemberFilterTab;
                       label: string;
@@ -1147,7 +1170,7 @@ export function DashboardClient({
 
               {filteredMembers.length === 0 ? (
                 <div className={styles.emptyState}>
-                  {members.length === 0
+                  {visibleMembers.length === 0
                     ? 'No members added yet. Click "Add Member" to add your first member!'
                     : memberFilterTab === 'expiring' && !deferredSearch.trim()
                       ? 'No active members expiring in the next 5 days. You are all caught up!'
@@ -1426,11 +1449,11 @@ export function DashboardClient({
 
                       <button
                         type="button"
-                        onClick={() => handleDeleteTrainer(trainer)}
+                        onClick={() => setDeleteConfirmTrainer(trainer)}
                         className={styles.dangerTextBtn}
                       >
                         <Trash2 size={13} />
-                        <span>Remove</span>
+                        <span>Delete</span>
                       </button>
                     </div>
                   </article>
@@ -2503,6 +2526,63 @@ export function DashboardClient({
               >
                 <Trash2 size={15} />
                 <span>{deletingMember ? 'Deleting...' : 'Delete'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Trainer Confirmation Modal */}
+      {deleteConfirmTrainer && (
+        <div className={styles.modalBackdrop} role="dialog" aria-modal="true">
+          <div className={`card ${styles.modalCard} ${styles.deleteModalCard}`}>
+            <div className={styles.modalHeader}>
+              <h2 className={styles.modalTitle}>Delete Trainer?</h2>
+              <button
+                type="button"
+                disabled={deletingTrainer}
+                onClick={() => setDeleteConfirmTrainer(null)}
+                className="btnSecondary"
+                style={{ padding: '6px 10px' }}
+                aria-label="Close modal"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className={styles.deleteWarningBox}>
+              Are you sure you want to delete{' '}
+              <strong style={{ color: '#FFFFFF' }}>{deleteConfirmTrainer.name}</strong> (+91{' '}
+              {deleteConfirmTrainer.phone})? This trainer will be permanently removed from your
+              gym trainers list.
+            </div>
+
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                disabled={deletingTrainer}
+                onClick={() => setDeleteConfirmTrainer(null)}
+                className="btnSecondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingTrainer}
+                onClick={async () => {
+                  const target = deleteConfirmTrainer;
+                  setDeletingTrainer(true);
+                  try {
+                    await handleDeleteTrainer(target);
+                  } finally {
+                    setDeletingTrainer(false);
+                    setDeleteConfirmTrainer(null);
+                  }
+                }}
+                className={styles.dangerSolidBtn}
+              >
+                <Trash2 size={15} />
+                <span>{deletingTrainer ? 'Deleting...' : 'Delete'}</span>
               </button>
             </div>
           </div>

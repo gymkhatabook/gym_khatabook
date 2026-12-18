@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import {
   calculateMemberExpiry,
@@ -94,6 +95,7 @@ export async function PATCH(
         .single();
 
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      revalidatePath('/dashboard');
       return NextResponse.json({ member: updated });
     }
 
@@ -107,6 +109,7 @@ export async function PATCH(
         .single();
 
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      revalidatePath('/dashboard');
       return NextResponse.json({ member: updated });
     }
 
@@ -120,6 +123,7 @@ export async function PATCH(
         .single();
 
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      revalidatePath('/dashboard');
       return NextResponse.json({ member: updated });
     }
 
@@ -137,6 +141,7 @@ export async function PATCH(
         .single();
 
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      revalidatePath('/dashboard');
       return NextResponse.json({ member: updated });
     }
 
@@ -154,6 +159,7 @@ export async function PATCH(
         .single();
 
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      revalidatePath('/dashboard');
       return NextResponse.json({ member: updated });
     }
 
@@ -205,6 +211,7 @@ export async function PATCH(
         }
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
+      revalidatePath('/dashboard');
       return NextResponse.json({ member: updated });
     }
 
@@ -284,6 +291,7 @@ export async function PATCH(
         paymentRecord = payData ?? null;
       }
 
+      revalidatePath('/dashboard');
       return NextResponse.json({ member: updated, payment: paymentRecord });
     }
 

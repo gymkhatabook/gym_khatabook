@@ -121,12 +121,14 @@
   background-color: rgba(39, 39, 42, 0.45);
   border-right: 1px solid var(--border-subtle);
   user-select: none;
+  flex-shrink: 0;
 }
 
 .phoneInput {
   border: none;
   background: transparent;
   width: 100%;
+  min-width: 0;
   padding: 11px 12px;
   font-size: 0.95rem;
   color: var(--text-primary);

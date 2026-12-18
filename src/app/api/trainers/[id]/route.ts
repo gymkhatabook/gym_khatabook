@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import {
   isGymSubscriptionLocked,
@@ -133,6 +134,7 @@ export async function PATCH(
       );
     }
 
+    revalidatePath('/dashboard');
     return NextResponse.json({ trainer });
   } catch (error) {
     console.error('Update trainer error:', error);
@@ -190,6 +192,7 @@ export async function DELETE(
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
+    revalidatePath('/dashboard');
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Delete trainer error:', error);
