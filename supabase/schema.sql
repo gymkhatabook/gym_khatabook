@@ -82,6 +82,31 @@ create table if not exists public.email_otps (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.trainers (
+  id uuid primary key default gen_random_uuid(),
+  gym_id uuid not null references public.gyms(id) on delete cascade,
+  name text not null,
+  phone text not null,
+  specialization text not null default '',
+  shift_timing text not null default '',
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint trainers_phone_10_digits check (phone ~ '^[0-9]{10}$')
+);
+
+create table if not exists public.gym_shifts (
+  id uuid primary key default gen_random_uuid(),
+  gym_id uuid not null references public.gyms(id) on delete cascade,
+  name text not null,
+  start_time text not null,
+  end_time text not null,
+  notes text not null default '',
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- ============================================================================
 -- 2. INDEXES
 -- ============================================================================
@@ -97,6 +122,8 @@ create index if not exists idx_member_payments_gym_date on public.member_payment
 create index if not exists idx_subscription_payments_gym_created on public.subscription_payments (gym_id, created_at desc);
 create index if not exists idx_email_otps_lookup on public.email_otps (lower(email), purpose, created_at desc);
 create index if not exists idx_email_otps_expires_at on public.email_otps (expires_at);
+create index if not exists idx_trainers_gym_id on public.trainers (gym_id);
+create index if not exists idx_gym_shifts_gym_id on public.gym_shifts (gym_id);
 
 -- ============================================================================
 -- 3. TRIGGER FUNCTIONS (UPDATED_AT, GUARDRAILS, PAYWALL ENFORCEMENT)
@@ -120,6 +147,16 @@ create trigger trg_gyms_updated_at
 drop trigger if exists trg_members_updated_at on public.members;
 create trigger trg_members_updated_at
   before update on public.members
+  for each row execute function public.set_updated_at();
+
+drop trigger if exists trg_trainers_updated_at on public.trainers;
+create trigger trg_trainers_updated_at
+  before update on public.trainers
+  for each row execute function public.set_updated_at();
+
+drop trigger if exists trg_gym_shifts_updated_at on public.gym_shifts;
+create trigger trg_gym_shifts_updated_at
+  before update on public.gym_shifts
   for each row execute function public.set_updated_at();
 
 -- Prevent gym owners from mutating their own subscription_status or plan_expiry_date directly via anon/authenticated JWT
@@ -204,6 +241,8 @@ alter table public.members enable row level security;
 alter table public.member_payments enable row level security;
 alter table public.subscription_payments enable row level security;
 alter table public.email_otps enable row level security;
+alter table public.trainers enable row level security;
+alter table public.gym_shifts enable row level security;
 -- No anon/authenticated policies on email_otps: strictly managed server-side via service_role.
 
 -- Gyms policies
@@ -255,4 +294,48 @@ create policy "Gyms can insert own member payments"
 drop policy if exists "Gyms can view own subscription payments" on public.subscription_payments;
 create policy "Gyms can view own subscription payments"
   on public.subscription_payments for select
+  using (auth.uid() = gym_id);
+
+-- Trainers policies
+drop policy if exists "Gyms can view own trainers" on public.trainers;
+create policy "Gyms can view own trainers"
+  on public.trainers for select
+  using (auth.uid() = gym_id);
+
+drop policy if exists "Gyms can insert own trainers" on public.trainers;
+create policy "Gyms can insert own trainers"
+  on public.trainers for insert
+  with check (auth.uid() = gym_id);
+
+drop policy if exists "Gyms can update own trainers" on public.trainers;
+create policy "Gyms can update own trainers"
+  on public.trainers for update
+  using (auth.uid() = gym_id)
+  with check (auth.uid() = gym_id);
+
+drop policy if exists "Gyms can delete own trainers" on public.trainers;
+create policy "Gyms can delete own trainers"
+  on public.trainers for delete
+  using (auth.uid() = gym_id);
+
+-- Gym shifts policies
+drop policy if exists "Gyms can view own shifts" on public.gym_shifts;
+create policy "Gyms can view own shifts"
+  on public.gym_shifts for select
+  using (auth.uid() = gym_id);
+
+drop policy if exists "Gyms can insert own shifts" on public.gym_shifts;
+create policy "Gyms can insert own shifts"
+  on public.gym_shifts for insert
+  with check (auth.uid() = gym_id);
+
+drop policy if exists "Gyms can update own shifts" on public.gym_shifts;
+create policy "Gyms can update own shifts"
+  on public.gym_shifts for update
+  using (auth.uid() = gym_id)
+  with check (auth.uid() = gym_id);
+
+drop policy if exists "Gyms can delete own shifts" on public.gym_shifts;
+create policy "Gyms can delete own shifts"
+  on public.gym_shifts for delete
   using (auth.uid() = gym_id);

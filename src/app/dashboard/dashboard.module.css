@@ -455,6 +455,138 @@
   background-color: var(--danger-soft);
 }
 
+.tableScrollWrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background-color: var(--bg-input);
+}
+
+.memberTable {
+  width: 100%;
+  min-width: 880px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.85rem;
+}
+
+.memberTable thead th {
+  padding: 12px 14px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  background-color: #121215;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.memberTable tbody tr {
+  background-color: var(--bg-card);
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background-color 0.15s ease;
+}
+
+.memberTable tbody tr:last-child {
+  border-bottom: none;
+}
+
+.memberTable tbody tr:hover {
+  background-color: #1b1b1f;
+}
+
+.memberTable tbody td {
+  padding: 12px 14px;
+  vertical-align: top;
+}
+
+.tableNameCell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 150px;
+}
+
+.tablePrimaryText {
+  font-weight: 700;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+
+.tableMetaStack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.tableMetaSub {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.tableValueText {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tableWhatsAppCell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.tableAddressCell {
+  max-width: 210px;
+  min-width: 140px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.tableActionsCell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 210px;
+}
+
+.tableSmallBtn {
+  padding: 6px 10px;
+  font-size: 0.76rem;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.tableDangerBtn {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: #FCA5A5;
+  padding: 6px 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.tableDangerBtn:hover {
+  border-color: rgba(239, 68, 68, 0.5);
+  background-color: var(--danger-soft);
+}
+
 /* Modals */
 .modalBackdrop {
   position: fixed;
@@ -616,6 +748,121 @@
   justify-content: flex-end;
   gap: 10px;
   margin-top: 6px;
+}
+
+/* 4-Tab Dashboard Navigation */
+.mainTabsBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mainTabsBar::-webkit-scrollbar {
+  display: none;
+}
+
+.mainTabBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  padding: 10px 16px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.mainTabBtn:hover {
+  color: var(--text-primary);
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.mainTabBtnActive {
+  background-color: var(--accent-orange);
+  color: #FFFFFF;
+}
+
+.mainTabBtnActive:hover {
+  background-color: var(--accent-orange);
+  color: #FFFFFF;
+}
+
+.tabBadge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 255, 255, 0.12);
+  color: inherit;
+}
+
+.mainTabBtnActive .tabBadge {
+  background-color: rgba(0, 0, 0, 0.24);
+  color: #FFFFFF;
+}
+
+.presetRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.paymentList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.paymentRow {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.paymentMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.paymentTitle {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.paymentSub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.paymentRight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.paymentAmount {
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--accent-whatsapp);
 }
 
 @media (max-width: 1024px) {

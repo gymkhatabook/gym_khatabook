@@ -5,9 +5,12 @@ import { useRouter } from 'next/navigation';
 import {
   Archive,
   ArchiveRestore,
+  BarChart3,
   CalendarClock,
   CheckCircle2,
+  Clock,
   ClockAlert,
+  Dumbbell,
   Edit3,
   IndianRupee,
   Loader2,
@@ -16,9 +19,11 @@ import {
   MessageCircle,
   PauseCircle,
   PlayCircle,
+  Plus,
   RefreshCw,
   Search,
   Sparkles,
+  Trash2,
   UserPlus,
   Users,
   X,
@@ -36,17 +41,23 @@ import {
   isValidIndianPhone,
   normalizeIndianPhone,
 } from '@/lib/utils/gym';
-import type { Gym, Member, MemberPayment } from '@/types/database';
+import type { Gym, GymShift, Member, MemberPayment, Trainer } from '@/types/database';
 import styles from '@/app/dashboard/dashboard.module.css';
 
-type FilterTab = 'all' | 'active' | 'expiring' | 'expired' | 'deactivated' | 'archived';
+type DashboardTab = 'members' | 'trainers' | 'shifts' | 'reports';
+type MemberFilterTab = 'all' | 'active' | 'expiring' | 'expired' | 'deactivated' | 'archived';
 type PlanPreset = '1' | '3' | '6' | '12' | 'custom';
-type PaymentSlice = Pick<MemberPayment, 'id' | 'amount' | 'paid_at'>;
+type PaymentSlice = Pick<
+  MemberPayment,
+  'id' | 'member_id' | 'amount' | 'plan_months' | 'payment_type' | 'paid_at'
+>;
 
 interface DashboardClientProps {
   initialGym: Gym;
   initialMembers: Member[];
   initialMonthlyPayments: PaymentSlice[];
+  initialTrainers: Trainer[];
+  initialShifts: GymShift[];
   initialNowMs: number;
   initialTodayIso: string;
 }
@@ -55,6 +66,8 @@ export function DashboardClient({
   initialGym,
   initialMembers,
   initialMonthlyPayments,
+  initialTrainers,
+  initialShifts,
   initialNowMs,
   initialTodayIso,
 }: DashboardClientProps) {
@@ -63,10 +76,13 @@ export function DashboardClient({
   const [members, setMembers] = useState<Member[]>(initialMembers);
   const [monthlyPayments, setMonthlyPayments] =
     useState<PaymentSlice[]>(initialMonthlyPayments);
+  const [trainers, setTrainers] = useState<Trainer[]>(initialTrainers);
+  const [shifts, setShifts] = useState<GymShift[]>(initialShifts);
 
+  const [mainTab, setMainTab] = useState<DashboardTab>('members');
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearch = useDeferredValue(searchQuery);
-  const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const [memberFilterTab, setMemberFilterTab] = useState<MemberFilterTab>('all');
   const [actionError, setActionError] = useState<string | null>(null);
 
   // Modals
@@ -75,6 +91,22 @@ export function DashboardClient({
   const [renewMember, setRenewMember] = useState<Member | null>(null);
   const [editMember, setEditMember] = useState<Member | null>(null);
   const [showPaywall, setShowPaywall] = useState(false);
+
+  // Trainer Modal
+  const [showTrainerModal, setShowTrainerModal] = useState(false);
+  const [editingTrainer, setEditingTrainer] = useState<Trainer | null>(null);
+  const [trainerName, setTrainerName] = useState('');
+  const [trainerPhone, setTrainerPhone] = useState('');
+  const [trainerSpec, setTrainerSpec] = useState('');
+  const [trainerShiftTiming, setTrainerShiftTiming] = useState('');
+
+  // Shift Modal
+  const [showShiftModal, setShowShiftModal] = useState(false);
+  const [editingShift, setEditingShift] = useState<GymShift | null>(null);
+  const [shiftName, setShiftName] = useState('');
+  const [shiftStartTime, setShiftStartTime] = useState('');
+  const [shiftEndTime, setShiftEndTime] = useState('');
+  const [shiftNotes, setShiftNotes] = useState('');
 
   // Gym Profile Form (inside Hamburger Modal)
   const [profileGymName, setProfileGymName] = useState(initialGym.gym_name);
@@ -119,17 +151,39 @@ export function DashboardClient({
   const isPro = hasActiveProSubscription(gym, nowMs);
   const freeRemaining = Math.max(0, FREE_MEMBER_LIMIT - members.length);
 
-  // Lock background page scroll whenever hamburger modal or any modal is open
+  // Lock background page scroll whenever any modal is open
   useEffect(() => {
     const anyModalOpen =
-      showMenuModal || showAddModal || Boolean(renewMember) || Boolean(editMember) || showPaywall;
+      showMenuModal ||
+      showAddModal ||
+      Boolean(renewMember) ||
+      Boolean(editMember) ||
+      showTrainerModal ||
+      showShiftModal ||
+      showPaywall;
     if (!anyModalOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prevOverflow;
     };
-  }, [showMenuModal, showAddModal, renewMember, editMember, showPaywall]);
+  }, [
+    showMenuModal,
+    showAddModal,
+    renewMember,
+    editMember,
+    showTrainerModal,
+    showShiftModal,
+    showPaywall,
+  ]);
+
+  const memberNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of members) {
+      map.set(m.id, m.name);
+    }
+    return map;
+  }, [members]);
 
   // Compute exact 4 dashboard metrics
   const metrics = useMemo(() => {
@@ -181,24 +235,24 @@ export function DashboardClient({
     return members.filter((m) => {
       const daysLeft = getDaysUntilExpiryFromIso(m.expiry_date, todayIso);
 
-      if (activeTab === 'archived') {
+      if (memberFilterTab === 'archived') {
         if (!m.is_archived) return false;
-      } else if (activeTab === 'all') {
+      } else if (memberFilterTab === 'all') {
         if (m.is_archived && !q) return false;
-      } else if (activeTab === 'active') {
+      } else if (memberFilterTab === 'active') {
         if (m.is_archived || !m.is_active || daysLeft < 0) return false;
-      } else if (activeTab === 'expiring') {
+      } else if (memberFilterTab === 'expiring') {
         if (m.is_archived || !m.is_active || daysLeft < 0 || daysLeft > 5) return false;
-      } else if (activeTab === 'expired') {
+      } else if (memberFilterTab === 'expired') {
         if (m.is_archived || !m.is_active || daysLeft >= 0) return false;
-      } else if (activeTab === 'deactivated') {
+      } else if (memberFilterTab === 'deactivated') {
         if (m.is_archived || m.is_active) return false;
       }
 
       if (!q) return true;
       return m.name.toLowerCase().includes(q) || m.whatsapp_number.includes(q);
     });
-  }, [members, deferredSearch, activeTab, todayIso]);
+  }, [members, deferredSearch, memberFilterTab, todayIso]);
 
   function resolvePlanMonths(preset: PlanPreset, customVal: string): number {
     if (preset === 'custom') {
@@ -336,7 +390,7 @@ export function DashboardClient({
 
       const json = (await res.json()) as {
         member?: Member;
-        payment?: MemberPayment | null;
+        payment?: PaymentSlice | null;
         code?: string;
         error?: string;
       };
@@ -507,7 +561,7 @@ export function DashboardClient({
 
       const json = (await res.json()) as {
         member?: Member;
-        payment?: MemberPayment | null;
+        payment?: PaymentSlice | null;
         code?: string;
         error?: string;
       };
@@ -588,6 +642,258 @@ export function DashboardClient({
     }
   }
 
+  // Trainers Handlers
+  function openAddTrainerModal() {
+    setFormError(null);
+    setEditingTrainer(null);
+    setTrainerName('');
+    setTrainerPhone('');
+    setTrainerSpec('');
+    setTrainerShiftTiming('');
+    setShowTrainerModal(true);
+  }
+
+  function openEditTrainerModal(trainer: Trainer) {
+    setFormError(null);
+    setEditingTrainer(trainer);
+    setTrainerName(trainer.name);
+    setTrainerPhone(trainer.phone);
+    setTrainerSpec(trainer.specialization);
+    setTrainerShiftTiming(trainer.shift_timing);
+    setShowTrainerModal(true);
+  }
+
+  async function handleSaveTrainer(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+
+    const cleanPhone = normalizeIndianPhone(trainerPhone);
+    if (!isValidIndianPhone(cleanPhone)) {
+      setFormError('Please enter a valid 10-digit Indian phone number.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const url = editingTrainer
+        ? `/api/trainers/${editingTrainer.id}`
+        : '/api/trainers';
+      const method = editingTrainer ? 'PATCH' : 'POST';
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: trainerName.trim(),
+          phone: cleanPhone,
+          specialization: trainerSpec.trim(),
+          shift_timing: trainerShiftTiming.trim(),
+        }),
+      });
+
+      const json = (await res.json()) as {
+        trainer?: Trainer;
+        code?: string;
+        error?: string;
+      };
+
+      if (res.status === 402 && json.code === 'SUBSCRIPTION_EXPIRED') {
+        router.push('/subscription-expired');
+        return;
+      }
+
+      if (!res.ok || !json.trainer) {
+        setFormError(json.error ?? 'Failed to save trainer.');
+        setSubmitting(false);
+        return;
+      }
+
+      if (editingTrainer) {
+        setTrainers((prev) =>
+          prev.map((t) => (t.id === json.trainer!.id ? json.trainer! : t))
+        );
+      } else {
+        setTrainers((prev) => [json.trainer!, ...prev]);
+      }
+      setShowTrainerModal(false);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Unable to save trainer.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleToggleTrainer(trainer: Trainer) {
+    setActionError(null);
+    const prevSnapshot = trainer;
+    setTrainers((prev) =>
+      prev.map((t) => (t.id === trainer.id ? { ...t, is_active: !t.is_active } : t))
+    );
+
+    try {
+      const res = await fetch(`/api/trainers/${trainer.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_active: !trainer.is_active }),
+      });
+      const json = (await res.json()) as { trainer?: Trainer; error?: string };
+      if (!res.ok || !json.trainer) {
+        setTrainers((prev) =>
+          prev.map((t) => (t.id === prevSnapshot.id ? prevSnapshot : t))
+        );
+        setActionError(json.error ?? 'Could not update trainer status.');
+        return;
+      }
+      setTrainers((prev) =>
+        prev.map((t) => (t.id === json.trainer!.id ? json.trainer! : t))
+      );
+    } catch {
+      setTrainers((prev) =>
+        prev.map((t) => (t.id === prevSnapshot.id ? prevSnapshot : t))
+      );
+    }
+  }
+
+  async function handleDeleteTrainer(trainer: Trainer) {
+    setActionError(null);
+    const prevList = trainers;
+    setTrainers((prev) => prev.filter((t) => t.id !== trainer.id));
+
+    try {
+      const res = await fetch(`/api/trainers/${trainer.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        setTrainers(prevList);
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        setActionError(json.error ?? 'Could not remove trainer.');
+      }
+    } catch {
+      setTrainers(prevList);
+      setActionError('Network error while removing trainer.');
+    }
+  }
+
+  // Shifts Handlers
+  function openAddShiftModal(preset?: { name: string; start: string; end: string; notes: string }) {
+    setFormError(null);
+    setEditingShift(null);
+    setShiftName(preset?.name ?? '');
+    setShiftStartTime(preset?.start ?? '');
+    setShiftEndTime(preset?.end ?? '');
+    setShiftNotes(preset?.notes ?? '');
+    setShowShiftModal(true);
+  }
+
+  function openEditShiftModal(shift: GymShift) {
+    setFormError(null);
+    setEditingShift(shift);
+    setShiftName(shift.name);
+    setShiftStartTime(shift.start_time);
+    setShiftEndTime(shift.end_time);
+    setShiftNotes(shift.notes);
+    setShowShiftModal(true);
+  }
+
+  async function handleSaveShift(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+    setSubmitting(true);
+
+    try {
+      const url = editingShift ? `/api/shifts/${editingShift.id}` : '/api/shifts';
+      const method = editingShift ? 'PATCH' : 'POST';
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: shiftName.trim(),
+          start_time: shiftStartTime.trim(),
+          end_time: shiftEndTime.trim(),
+          notes: shiftNotes.trim(),
+        }),
+      });
+
+      const json = (await res.json()) as {
+        shift?: GymShift;
+        code?: string;
+        error?: string;
+      };
+
+      if (res.status === 402 && json.code === 'SUBSCRIPTION_EXPIRED') {
+        router.push('/subscription-expired');
+        return;
+      }
+
+      if (!res.ok || !json.shift) {
+        setFormError(json.error ?? 'Failed to save shift.');
+        setSubmitting(false);
+        return;
+      }
+
+      if (editingShift) {
+        setShifts((prev) =>
+          prev.map((s) => (s.id === json.shift!.id ? json.shift! : s))
+        );
+      } else {
+        setShifts((prev) => [...prev, json.shift!]);
+      }
+      setShowShiftModal(false);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Unable to save shift.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleToggleShift(shift: GymShift) {
+    setActionError(null);
+    const prevSnapshot = shift;
+    setShifts((prev) =>
+      prev.map((s) => (s.id === shift.id ? { ...s, is_active: !s.is_active } : s))
+    );
+
+    try {
+      const res = await fetch(`/api/shifts/${shift.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_active: !shift.is_active }),
+      });
+      const json = (await res.json()) as { shift?: GymShift; error?: string };
+      if (!res.ok || !json.shift) {
+        setShifts((prev) =>
+          prev.map((s) => (s.id === prevSnapshot.id ? prevSnapshot : s))
+        );
+        setActionError(json.error ?? 'Could not update shift.');
+        return;
+      }
+      setShifts((prev) =>
+        prev.map((s) => (s.id === json.shift!.id ? json.shift! : s))
+      );
+    } catch {
+      setShifts((prev) =>
+        prev.map((s) => (s.id === prevSnapshot.id ? prevSnapshot : s))
+      );
+    }
+  }
+
+  async function handleDeleteShift(shift: GymShift) {
+    setActionError(null);
+    const prevList = shifts;
+    setShifts((prev) => prev.filter((s) => s.id !== shift.id));
+
+    try {
+      const res = await fetch(`/api/shifts/${shift.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        setShifts(prevList);
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        setActionError(json.error ?? 'Could not remove shift.');
+      }
+    } catch {
+      setShifts(prevList);
+      setActionError('Network error while removing shift.');
+    }
+  }
+
   async function handleSignOut() {
     setSigningOut(true);
     try {
@@ -640,9 +946,7 @@ export function DashboardClient({
             {isPro ? (
               <span className={styles.planPillPro}>
                 <Sparkles size={13} />
-                <span>
-                  Pro Active • Till {formatReadableDate(gym.plan_expiry_date)}
-                </span>
+                <span>Pro Active • Till {formatReadableDate(gym.plan_expiry_date)}</span>
               </span>
             ) : (
               <span className={styles.planPillFree}>
@@ -664,7 +968,7 @@ export function DashboardClient({
       </header>
 
       <main className={`container ${styles.main}`}>
-        {/* Top Action Bar */}
+        {/* Logged-in Gym Name & Contextual Action */}
         <div className={styles.topBarRow}>
           <div>
             <h1 className={styles.pageHeading}>{gym.gym_name}</h1>
@@ -674,326 +978,704 @@ export function DashboardClient({
                 : `${freeRemaining} free member slot${freeRemaining === 1 ? '' : 's'} remaining before ₹199 Pro upgrade.`}
             </p>
           </div>
-          <button type="button" onClick={handleOpenAddMember} className="btnPrimary">
-            <UserPlus size={18} />
-            <span>Add Member</span>
-          </button>
+
+          {mainTab === 'members' && (
+            <button type="button" onClick={handleOpenAddMember} className="btnPrimary">
+              <UserPlus size={18} />
+              <span>Add Member</span>
+            </button>
+          )}
+          {mainTab === 'trainers' && (
+            <button type="button" onClick={openAddTrainerModal} className="btnPrimary">
+              <Plus size={18} />
+              <span>Add Trainer</span>
+            </button>
+          )}
+          {mainTab === 'shifts' && (
+            <button type="button" onClick={() => openAddShiftModal()} className="btnPrimary">
+              <Plus size={18} />
+              <span>Add Shift</span>
+            </button>
+          )}
         </div>
+
+        {/* 4-Tab Dashboard Navigation */}
+        <nav className={styles.mainTabsBar} role="tablist" aria-label="Dashboard sections">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mainTab === 'members'}
+            onClick={() => setMainTab('members')}
+            className={`${styles.mainTabBtn} ${
+              mainTab === 'members' ? styles.mainTabBtnActive : ''
+            }`}
+          >
+            <Users size={16} />
+            <span>Members</span>
+            <span className={styles.tabBadge}>{members.length}</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mainTab === 'trainers'}
+            onClick={() => setMainTab('trainers')}
+            className={`${styles.mainTabBtn} ${
+              mainTab === 'trainers' ? styles.mainTabBtnActive : ''
+            }`}
+          >
+            <Dumbbell size={16} />
+            <span>Trainers</span>
+            <span className={styles.tabBadge}>{trainers.length}</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mainTab === 'shifts'}
+            onClick={() => setMainTab('shifts')}
+            className={`${styles.mainTabBtn} ${
+              mainTab === 'shifts' ? styles.mainTabBtnActive : ''
+            }`}
+          >
+            <Clock size={16} />
+            <span>Shifts</span>
+            <span className={styles.tabBadge}>{shifts.length}</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mainTab === 'reports'}
+            onClick={() => setMainTab('reports')}
+            className={`${styles.mainTabBtn} ${
+              mainTab === 'reports' ? styles.mainTabBtnActive : ''
+            }`}
+          >
+            <BarChart3 size={16} />
+            <span>Reports</span>
+          </button>
+        </nav>
 
         {actionError && <div className="errorAlert">{actionError}</div>}
 
-        {/* Top 4 Metric Cards */}
-        <section className={styles.metricsGrid} aria-label="Gym performance metrics">
-          <div className={`card ${styles.metricCard}`}>
-            <div className={styles.metricTop}>
-              <span className={styles.metricLabel}>Monthly Revenue (₹)</span>
-              <span className={`${styles.metricIcon} ${styles.metricIconGreen}`}>
-                <IndianRupee size={17} />
-              </span>
-            </div>
-            <div className={styles.metricValue}>{formatINR(metrics.monthlyRevenue)}</div>
-            <span className={styles.metricHint}>Collected in current calendar month</span>
-          </div>
+        {/* TAB 1: MEMBERS */}
+        {mainTab === 'members' && (
+          <>
+            {/* 5-Day Expiring Reminders Section */}
+            <section className={`card ${styles.sectionCard}`}>
+              <div className={styles.sectionHeader}>
+                <div className={styles.sectionTitleWrap}>
+                  <MessageCircle size={20} style={{ color: 'var(--accent-whatsapp)' }} />
+                  <h2 className={styles.sectionTitle}>Expiring Soon — WhatsApp Reminders</h2>
+                  <span className={styles.countBadge}>{expiringMembers.length}</span>
+                </div>
+                <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  Due today or within 5 days
+                </span>
+              </div>
 
-          <div className={`card ${styles.metricCard}`}>
-            <div className={styles.metricTop}>
-              <span className={styles.metricLabel}>Active Members</span>
-              <span className={`${styles.metricIcon} ${styles.metricIconGreen}`}>
-                <Users size={17} />
-              </span>
-            </div>
-            <div className={styles.metricValue}>{metrics.activeCount}</div>
-            <span className={styles.metricHint}>Currently active &amp; valid plans</span>
-          </div>
+              {expiringMembers.length === 0 ? (
+                <div className={styles.emptyState}>
+                  No active members expiring in the next 5 days. You are all caught up!
+                </div>
+              ) : (
+                <div className={styles.expiringList}>
+                  {expiringMembers.map((member) => {
+                    const daysLeft = getDaysUntilExpiryFromIso(member.expiry_date, todayIso);
+                    const sent = Boolean(member.last_reminder_sent_at);
+                    return (
+                      <div key={member.id} className={styles.expiringItem}>
+                        <div className={styles.expiringInfo}>
+                          <span className={styles.expiringName}>{member.name}</span>
+                          <span className={styles.expiringMeta}>
+                            <span className={styles.expiringUrgent}>
+                              {daysLeft === 0
+                                ? 'Expires today'
+                                : `Expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`}
+                            </span>{' '}
+                            ({formatReadableDate(member.expiry_date)}) • Renewal:{' '}
+                            <strong>{formatINR(Number(member.renewal_amount))}</strong>
+                          </span>
+                        </div>
 
-          <div className={`card ${styles.metricCard}`}>
-            <div className={styles.metricTop}>
-              <span className={styles.metricLabel}>Expiring in 5 Days</span>
-              <span className={styles.metricIcon}>
-                <CalendarClock size={17} />
-              </span>
-            </div>
-            <div
-              className={styles.metricValue}
-              style={{ color: metrics.expiringCount > 0 ? 'var(--accent-orange)' : undefined }}
-            >
-              {metrics.expiringCount}
-            </div>
-            <span className={styles.metricHint}>Due today or within 5 days</span>
-          </div>
+                        <button
+                          type="button"
+                          onClick={() => handleSendWhatsAppReminder(member)}
+                          className={sent ? 'btnWhatsAppSent' : 'btnWhatsApp'}
+                        >
+                          {sent ? (
+                            <>
+                              <CheckCircle2 size={15} />
+                              <span>Sent ✓</span>
+                            </>
+                          ) : (
+                            <>
+                              <MessageCircle size={15} />
+                              <span>Send Reminder</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
 
-          <div className={`card ${styles.metricCard}`}>
-            <div className={styles.metricTop}>
-              <span className={styles.metricLabel}>Expired Members</span>
-              <span className={`${styles.metricIcon} ${styles.metricIconRed}`}>
-                <ClockAlert size={17} />
-              </span>
-            </div>
-            <div className={styles.metricValue}>{metrics.expiredCount}</div>
-            <span className={styles.metricHint}>Search anytime to renew</span>
-          </div>
-        </section>
+            {/* Member Khata Directory & Search */}
+            <section className={`card ${styles.sectionCard}`}>
+              <div className={styles.sectionHeader}>
+                <div className={styles.sectionTitleWrap}>
+                  <Users size={20} style={{ color: 'var(--accent-orange)' }} />
+                  <h2 className={styles.sectionTitle}>Member Khata &amp; Permanent History</h2>
+                  <span className={styles.countBadge}>{members.length} total</span>
+                </div>
+              </div>
 
-        {/* 5-Day Expiring List & 1-Click WhatsApp Reminder */}
-        <section className={`card ${styles.sectionCard}`}>
-          <div className={styles.sectionHeader}>
-            <div className={styles.sectionTitleWrap}>
-              <MessageCircle size={20} style={{ color: 'var(--accent-whatsapp)' }} />
-              <h2 className={styles.sectionTitle}>Expiring in 5 Days — WhatsApp Reminders</h2>
-              <span className={styles.countBadge}>{expiringMembers.length}</span>
-            </div>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-              1-click personal WhatsApp message per member
-            </span>
-          </div>
+              <div className={styles.toolbar}>
+                <div className={styles.searchWrap}>
+                  <Search size={16} className={styles.searchIcon} />
+                  <input
+                    type="text"
+                    className={`inputField ${styles.searchInput}`}
+                    placeholder="Search by Member Name or 10-digit WhatsApp number..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
 
-          {expiringMembers.length === 0 ? (
-            <div className={styles.emptyState}>
-              No active members expiring in the next 5 days. You are all caught up!
-            </div>
-          ) : (
-            <div className={styles.expiringList}>
-              {expiringMembers.map((member) => {
-                const daysLeft = getDaysUntilExpiryFromIso(member.expiry_date, todayIso);
-                const sent = Boolean(member.last_reminder_sent_at);
-                return (
-                  <div key={member.id} className={styles.expiringItem}>
-                    <div className={styles.expiringInfo}>
-                      <span className={styles.expiringName}>{member.name}</span>
-                      <span className={styles.expiringMeta}>
-                        <span className={styles.expiringUrgent}>
-                          {daysLeft === 0
-                            ? 'Expires today'
-                            : `Expires in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`}
-                        </span>{' '}
-                        ({formatReadableDate(member.expiry_date)}) • Renewal:{' '}
-                        <strong>{formatINR(Number(member.renewal_amount))}</strong>
-                      </span>
-                    </div>
-
+                <div className={styles.filterTabs} role="tablist" aria-label="Filter members">
+                  {(
+                    [
+                      { id: 'all', label: 'All Members' },
+                      { id: 'active', label: 'Active' },
+                      { id: 'expiring', label: 'Expiring Soon' },
+                      { id: 'expired', label: 'Expired' },
+                      { id: 'deactivated', label: 'Deactivated' },
+                      { id: 'archived', label: 'Archived' },
+                    ] as const
+                  ).map((tab) => (
                     <button
+                      key={tab.id}
                       type="button"
-                      onClick={() => handleSendWhatsAppReminder(member)}
-                      className={sent ? 'btnWhatsAppSent' : 'btnWhatsApp'}
+                      role="tab"
+                      aria-selected={memberFilterTab === tab.id}
+                      onClick={() => setMemberFilterTab(tab.id)}
+                      className={`${styles.filterTab} ${
+                        memberFilterTab === tab.id ? styles.filterTabActive : ''
+                      }`}
                     >
-                      {sent ? (
-                        <>
-                          <CheckCircle2 size={15} />
-                          <span>Sent ✓</span>
-                        </>
-                      ) : (
-                        <>
-                          <MessageCircle size={15} />
-                          <span>Send Reminder</span>
-                        </>
-                      )}
+                      {tab.label}
                     </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                  ))}
+                </div>
+              </div>
 
-        {/* Permanent Member History & Search */}
-        <section className={`card ${styles.sectionCard}`}>
-          <div className={styles.sectionHeader}>
-            <div className={styles.sectionTitleWrap}>
-              <Users size={20} style={{ color: 'var(--accent-orange)' }} />
-              <h2 className={styles.sectionTitle}>Member Khata &amp; Permanent History</h2>
-              <span className={styles.countBadge}>{members.length} total</span>
-            </div>
-          </div>
+              {filteredMembers.length === 0 ? (
+                <div className={styles.emptyState}>
+                  {members.length === 0
+                    ? 'No members added yet. Click "Add Member" to add your first member!'
+                    : 'No matching members found for this search or filter.'}
+                </div>
+              ) : (
+                <div className={styles.tableScrollWrap}>
+                  <table className={styles.memberTable}>
+                    <thead>
+                      <tr>
+                        <th>Member Name</th>
+                        <th>WhatsApp</th>
+                        <th>Plan / Dates</th>
+                        <th>Amounts</th>
+                        <th>Address</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredMembers.map((member) => {
+                        const daysLeft = getDaysUntilExpiryFromIso(member.expiry_date, todayIso);
+                        const canSendExpiryReminder =
+                          member.is_active &&
+                          !member.is_archived &&
+                          daysLeft >= 0 &&
+                          daysLeft <= 5;
+                        const directWhatsAppUrl = `https://wa.me/91${member.whatsapp_number}?text=${encodeURIComponent(
+                          `Hello ${member.name}, regarding your gym membership at ${gym.gym_name}. Renewal amount: ${formatINR(Number(member.renewal_amount))}.`
+                        )}`;
 
-          <div className={styles.toolbar}>
-            <div className={styles.searchWrap}>
-              <Search size={16} className={styles.searchIcon} />
-              <input
-                type="text"
-                className={`inputField ${styles.searchInput}`}
-                placeholder="Search by Member Name or 10-digit WhatsApp number..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
+                        return (
+                          <tr key={member.id}>
+                            <td>
+                              <div className={styles.tableNameCell}>
+                                <span className={styles.tablePrimaryText}>{member.name}</span>
+                                {renderMemberStatusBadge(member)}
+                              </div>
+                            </td>
+
+                            <td>
+                              <div className={styles.tableWhatsAppCell}>
+                                <span className={`mono ${styles.tableMetaSub}`}>
+                                  +91 {member.whatsapp_number}
+                                </span>
+                                {canSendExpiryReminder ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSendWhatsAppReminder(member)}
+                                    className={`${
+                                      member.last_reminder_sent_at
+                                        ? 'btnWhatsAppSent'
+                                        : 'btnWhatsApp'
+                                    } ${styles.tableSmallBtn}`}
+                                  >
+                                    <MessageCircle size={13} />
+                                    <span>
+                                      {member.last_reminder_sent_at ? 'Sent ✓' : 'Send Reminder'}
+                                    </span>
+                                  </button>
+                                ) : (
+                                  <a
+                                    href={directWhatsAppUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={`btnWhatsApp ${styles.tableSmallBtn}`}
+                                  >
+                                    <MessageCircle size={13} />
+                                    <span>WhatsApp</span>
+                                  </a>
+                                )}
+                              </div>
+                            </td>
+
+                            <td>
+                              <div className={styles.tableMetaStack}>
+                                <span className={styles.tableValueText}>
+                                  {member.plan_months}{' '}
+                                  {member.plan_months === 1 ? 'Month' : 'Months'}
+                                </span>
+                                <span className={styles.tableMetaSub}>
+                                  Start: {formatReadableDate(member.start_date)}
+                                </span>
+                                <span className={styles.tableMetaSub}>
+                                  Expiry: {formatReadableDate(member.expiry_date)}
+                                </span>
+                              </div>
+                            </td>
+
+                            <td>
+                              <div className={styles.tableMetaStack}>
+                                <span className={styles.tableValueText}>
+                                  Paid: {formatINR(Number(member.amount_paid))}
+                                </span>
+                                <span className={styles.tableMetaSub}>
+                                  Renewal: {formatINR(Number(member.renewal_amount))}
+                                </span>
+                              </div>
+                            </td>
+
+                            <td>
+                              <div className={styles.tableAddressCell} title={member.address || ''}>
+                                {member.address || '—'}
+                              </div>
+                            </td>
+
+                            <td>
+                              <div className={styles.tableActionsCell}>
+                                <button
+                                  type="button"
+                                  onClick={() => openRenewModal(member)}
+                                  className={`btnPrimary ${styles.tableSmallBtn}`}
+                                >
+                                  <RefreshCw size={12} />
+                                  <span>Renew Plan</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => openEditModal(member)}
+                                  className={`btnSecondary ${styles.tableSmallBtn}`}
+                                >
+                                  <Edit3 size={12} />
+                                  <span>Edit</span>
+                                </button>
+
+                                {!member.is_archived && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleMemberStatusAction(
+                                        member,
+                                        member.is_active ? 'deactivate' : 'activate'
+                                      )
+                                    }
+                                    className={`btnSecondary ${styles.tableSmallBtn}`}
+                                  >
+                                    {member.is_active ? (
+                                      <>
+                                        <PauseCircle size={12} />
+                                        <span>Deactivate</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <PlayCircle size={12} />
+                                        <span>Activate</span>
+                                      </>
+                                    )}
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleMemberStatusAction(
+                                      member,
+                                      member.is_archived ? 'unarchive' : 'archive'
+                                    )
+                                  }
+                                  className={
+                                    member.is_archived
+                                      ? `btnSecondary ${styles.tableSmallBtn}`
+                                      : styles.tableDangerBtn
+                                  }
+                                >
+                                  {member.is_archived ? (
+                                    <>
+                                      <ArchiveRestore size={12} />
+                                      <span>Restore</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Archive size={12} />
+                                      <span>Archive</span>
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </>
+        )}
+
+        {/* TAB 2: TRAINERS */}
+        {mainTab === 'trainers' && (
+          <section className={`card ${styles.sectionCard}`}>
+            <div className={styles.sectionHeader}>
+              <div className={styles.sectionTitleWrap}>
+                <Dumbbell size={20} style={{ color: 'var(--accent-orange)' }} />
+                <h2 className={styles.sectionTitle}>Gym Trainers</h2>
+                <span className={styles.countBadge}>{trainers.length}</span>
+              </div>
+              <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                Manage coach specialization &amp; shift timings
+              </span>
             </div>
 
-            <div className={styles.filterTabs} role="tablist" aria-label="Filter members">
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'active', label: 'Active' },
-                  { id: 'expiring', label: 'Expiring (5d)' },
-                  { id: 'expired', label: 'Expired' },
-                  { id: 'deactivated', label: 'Deactivated' },
-                  { id: 'archived', label: 'Archived' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`${styles.filterTab} ${
-                    activeTab === tab.id ? styles.filterTabActive : ''
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {filteredMembers.length === 0 ? (
-            <div className={styles.emptyState}>
-              {members.length === 0
-                ? 'No members added yet. Click "Add Member" to add your first member!'
-                : 'No matching members found for this search or filter.'}
-            </div>
-          ) : (
-            <div className={styles.membersGrid}>
-              {filteredMembers.map((member) => {
-                const daysLeft = getDaysUntilExpiryFromIso(member.expiry_date, todayIso);
-
-                return (
-                  <article key={member.id} className={styles.memberCard}>
+            {trainers.length === 0 ? (
+              <div className={styles.emptyState}>
+                No trainers added yet. Click &ldquo;Add Trainer&rdquo; to add your gym staff
+                and shift details.
+              </div>
+            ) : (
+              <div className={styles.membersGrid}>
+                {trainers.map((trainer) => (
+                  <article key={trainer.id} className={styles.memberCard}>
                     <div className={styles.memberTop}>
                       <div>
-                        <h3 className={styles.memberName}>{member.name}</h3>
+                        <h3 className={styles.memberName}>{trainer.name}</h3>
                         <span className={`mono ${styles.memberPhone}`}>
-                          +91 {member.whatsapp_number}
+                          +91 {trainer.phone}
                         </span>
                       </div>
-                      {renderMemberStatusBadge(member)}
+                      <span
+                        className={`${styles.statusPill} ${
+                          trainer.is_active ? styles.pillActive : styles.pillMuted
+                        }`}
+                      >
+                        {trainer.is_active ? 'Active' : 'Inactive'}
+                      </span>
                     </div>
 
                     <div className={styles.memberDetails}>
                       <div>
-                        <span className={styles.detailLabel}>Start Date</span>
+                        <span className={styles.detailLabel}>Specialization</span>
                         <span className={styles.detailValue}>
-                          {formatReadableDate(member.start_date)}
+                          {trainer.specialization || 'General Fitness'}
                         </span>
                       </div>
                       <div>
-                        <span className={styles.detailLabel}>
-                          Expiry Date ({member.plan_months} mo)
-                        </span>
+                        <span className={styles.detailLabel}>Shift / Timing</span>
                         <span className={styles.detailValue}>
-                          {formatReadableDate(member.expiry_date)}
-                        </span>
-                      </div>
-                      <div>
-                        <span className={styles.detailLabel}>Last Paid</span>
-                        <span className={styles.detailValue}>
-                          {formatINR(Number(member.amount_paid))}
-                        </span>
-                      </div>
-                      <div>
-                        <span className={styles.detailLabel}>Next Renewal</span>
-                        <span className={styles.detailValue}>
-                          {formatINR(Number(member.renewal_amount))}
+                          {trainer.shift_timing || 'Flexible'}
                         </span>
                       </div>
                     </div>
 
-                    {member.address && (
-                      <div className={styles.memberAddress} title={member.address}>
-                        Address: {member.address}
-                      </div>
-                    )}
-
                     <div className={styles.memberActions}>
                       <button
                         type="button"
-                        onClick={() => openRenewModal(member)}
-                        className={`btnPrimary ${styles.smallBtn}`}
-                      >
-                        <RefreshCw size={13} />
-                        <span>Renew Plan</span>
-                      </button>
-
-                      {member.is_active && !member.is_archived && daysLeft >= 0 && daysLeft <= 5 && (
-                        <button
-                          type="button"
-                          onClick={() => handleSendWhatsAppReminder(member)}
-                          className={`${
-                            member.last_reminder_sent_at ? 'btnWhatsAppSent' : 'btnWhatsApp'
-                          } ${styles.smallBtn}`}
-                        >
-                          <MessageCircle size={13} />
-                          <span>
-                            {member.last_reminder_sent_at ? 'Sent ✓' : 'Send Reminder'}
-                          </span>
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(member)}
+                        onClick={() => openEditTrainerModal(trainer)}
                         className={`btnSecondary ${styles.smallBtn}`}
                       >
                         <Edit3 size={13} />
                         <span>Edit</span>
                       </button>
 
-                      {!member.is_archived && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleMemberStatusAction(
-                              member,
-                              member.is_active ? 'deactivate' : 'activate'
-                            )
-                          }
-                          className={`btnSecondary ${styles.smallBtn}`}
-                        >
-                          {member.is_active ? (
-                            <>
-                              <PauseCircle size={13} />
-                              <span>Deactivate</span>
-                            </>
-                          ) : (
-                            <>
-                              <PlayCircle size={13} />
-                              <span>Activate</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-
                       <button
                         type="button"
-                        onClick={() =>
-                          handleMemberStatusAction(
-                            member,
-                            member.is_archived ? 'unarchive' : 'archive'
-                          )
-                        }
-                        className={
-                          member.is_archived
-                            ? `btnSecondary ${styles.smallBtn}`
-                            : styles.dangerTextBtn
-                        }
+                        onClick={() => handleToggleTrainer(trainer)}
+                        className={`btnSecondary ${styles.smallBtn}`}
                       >
-                        {member.is_archived ? (
+                        {trainer.is_active ? (
                           <>
-                            <ArchiveRestore size={13} />
-                            <span>Restore</span>
+                            <PauseCircle size={13} />
+                            <span>Set Inactive</span>
                           </>
                         ) : (
                           <>
-                            <Archive size={13} />
-                            <span>Archive</span>
+                            <PlayCircle size={13} />
+                            <span>Set Active</span>
                           </>
                         )}
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTrainer(trainer)}
+                        className={styles.dangerTextBtn}
+                      >
+                        <Trash2 size={13} />
+                        <span>Remove</span>
+                      </button>
                     </div>
                   </article>
-                );
-              })}
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* TAB 3: SHIFTS */}
+        {mainTab === 'shifts' && (
+          <section className={`card ${styles.sectionCard}`}>
+            <div className={styles.sectionHeader}>
+              <div className={styles.sectionTitleWrap}>
+                <Clock size={20} style={{ color: 'var(--accent-orange)' }} />
+                <h2 className={styles.sectionTitle}>Gym Batch &amp; Shift Timings</h2>
+                <span className={styles.countBadge}>{shifts.length}</span>
+              </div>
+              <div className={styles.presetRow}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openAddShiftModal({
+                      name: 'Morning Batch',
+                      start: '05:30 AM',
+                      end: '10:30 AM',
+                      notes: 'Strength & Cardio Floor',
+                    })
+                  }
+                  className={`btnSecondary ${styles.smallBtn}`}
+                >
+                  + Morning Preset
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openAddShiftModal({
+                      name: 'Evening Batch',
+                      start: '04:30 PM',
+                      end: '09:30 PM',
+                      notes: 'General & Personal Training',
+                    })
+                  }
+                  className={`btnSecondary ${styles.smallBtn}`}
+                >
+                  + Evening Preset
+                </button>
+              </div>
             </div>
-          )}
-        </section>
+
+            {shifts.length === 0 ? (
+              <div className={styles.emptyState}>
+                No shifts configured yet. Use a preset above or click &ldquo;Add Shift&rdquo; to
+                define Morning, Evening, or Custom gym batches.
+              </div>
+            ) : (
+              <div className={styles.membersGrid}>
+                {shifts.map((shift) => (
+                  <article key={shift.id} className={styles.memberCard}>
+                    <div className={styles.memberTop}>
+                      <div>
+                        <h3 className={styles.memberName}>{shift.name}</h3>
+                        <span className={`mono ${styles.memberPhone}`}>
+                          {shift.start_time} — {shift.end_time}
+                        </span>
+                      </div>
+                      <span
+                        className={`${styles.statusPill} ${
+                          shift.is_active ? styles.pillActive : styles.pillMuted
+                        }`}
+                      >
+                        {shift.is_active ? 'Active' : 'Paused'}
+                      </span>
+                    </div>
+
+                    {shift.notes && (
+                      <div className={styles.memberAddress} title={shift.notes}>
+                        Notes: {shift.notes}
+                      </div>
+                    )}
+
+                    <div className={styles.memberActions}>
+                      <button
+                        type="button"
+                        onClick={() => openEditShiftModal(shift)}
+                        className={`btnSecondary ${styles.smallBtn}`}
+                      >
+                        <Edit3 size={13} />
+                        <span>Edit</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleShift(shift)}
+                        className={`btnSecondary ${styles.smallBtn}`}
+                      >
+                        {shift.is_active ? (
+                          <>
+                            <PauseCircle size={13} />
+                            <span>Pause</span>
+                          </>
+                        ) : (
+                          <>
+                            <PlayCircle size={13} />
+                            <span>Activate</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteShift(shift)}
+                        className={styles.dangerTextBtn}
+                      >
+                        <Trash2 size={13} />
+                        <span>Remove</span>
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* TAB 4: REPORTS */}
+        {mainTab === 'reports' && (
+          <>
+            <section className={styles.metricsGrid} aria-label="Gym performance metrics">
+              <div className={`card ${styles.metricCard}`}>
+                <div className={styles.metricTop}>
+                  <span className={styles.metricLabel}>Monthly Revenue (₹)</span>
+                  <span className={`${styles.metricIcon} ${styles.metricIconGreen}`}>
+                    <IndianRupee size={17} />
+                  </span>
+                </div>
+                <div className={styles.metricValue}>{formatINR(metrics.monthlyRevenue)}</div>
+                <span className={styles.metricHint}>Collected in current calendar month</span>
+              </div>
+
+              <div className={`card ${styles.metricCard}`}>
+                <div className={styles.metricTop}>
+                  <span className={styles.metricLabel}>Active Members</span>
+                  <span className={`${styles.metricIcon} ${styles.metricIconGreen}`}>
+                    <Users size={17} />
+                  </span>
+                </div>
+                <div className={styles.metricValue}>{metrics.activeCount}</div>
+                <span className={styles.metricHint}>Currently active &amp; valid plans</span>
+              </div>
+
+              <div className={`card ${styles.metricCard}`}>
+                <div className={styles.metricTop}>
+                  <span className={styles.metricLabel}>Expiring in 5 Days</span>
+                  <span className={styles.metricIcon}>
+                    <CalendarClock size={17} />
+                  </span>
+                </div>
+                <div
+                  className={styles.metricValue}
+                  style={{
+                    color: metrics.expiringCount > 0 ? 'var(--accent-orange)' : undefined,
+                  }}
+                >
+                  {metrics.expiringCount}
+                </div>
+                <span className={styles.metricHint}>Due today or within 5 days</span>
+              </div>
+
+              <div className={`card ${styles.metricCard}`}>
+                <div className={styles.metricTop}>
+                  <span className={styles.metricLabel}>Expired Members</span>
+                  <span className={`${styles.metricIcon} ${styles.metricIconRed}`}>
+                    <ClockAlert size={17} />
+                  </span>
+                </div>
+                <div className={styles.metricValue}>{metrics.expiredCount}</div>
+                <span className={styles.metricHint}>Available in permanent search</span>
+              </div>
+            </section>
+
+            <section className={`card ${styles.sectionCard}`}>
+              <div className={styles.sectionHeader}>
+                <div className={styles.sectionTitleWrap}>
+                  <BarChart3 size={20} style={{ color: 'var(--accent-orange)' }} />
+                  <h2 className={styles.sectionTitle}>Current Month Payment History</h2>
+                  <span className={styles.countBadge}>{monthlyPayments.length}</span>
+                </div>
+                <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                  Total: <strong style={{ color: 'var(--accent-whatsapp)' }}>{formatINR(metrics.monthlyRevenue)}</strong>
+                </span>
+              </div>
+
+              {monthlyPayments.length === 0 ? (
+                <div className={styles.emptyState}>
+                  No fee collections recorded in the current calendar month yet.
+                </div>
+              ) : (
+                <div className={styles.paymentList}>
+                  {monthlyPayments.map((payment) => {
+                    const memberName =
+                      memberNameById.get(payment.member_id) ?? 'Gym Member';
+                    return (
+                      <div key={payment.id} className={styles.paymentRow}>
+                        <div className={styles.paymentMeta}>
+                          <span className={styles.paymentTitle}>{memberName}</span>
+                          <span className={styles.paymentSub}>
+                            {payment.payment_type === 'renewal' ? 'Renewal' : 'New Joining'} •{' '}
+                            {payment.plan_months} month{payment.plan_months === 1 ? '' : 's'} •{' '}
+                            {formatReadableDate(payment.paid_at)}
+                          </span>
+                        </div>
+                        <div className={styles.paymentRight}>
+                          <span className={styles.paymentAmount}>
+                            {formatINR(Number(payment.amount))}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </>
+        )}
       </main>
 
       {/* Hamburger Account & Settings Modal */}
@@ -1570,6 +2252,192 @@ export function DashboardClient({
                 </button>
                 <button type="submit" disabled={submitting} className="btnPrimary">
                   {submitting ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Trainer Modal */}
+      {showTrainerModal && (
+        <div className={styles.modalBackdrop} role="dialog" aria-modal="true">
+          <div className={`card ${styles.modalCard}`}>
+            <div className={styles.modalHeader}>
+              <h2 className={styles.modalTitle}>
+                {editingTrainer ? 'Edit Trainer' : 'Add Gym Trainer'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowTrainerModal(false)}
+                className="btnSecondary"
+                style={{ padding: '6px 10px' }}
+                aria-label="Close modal"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {formError && (
+              <div className="errorAlert" style={{ marginBottom: 14 }}>
+                {formError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveTrainer} className={styles.form}>
+              <div>
+                <label className="fieldLabel">Trainer Name *</label>
+                <input
+                  type="text"
+                  required
+                  className="inputField"
+                  placeholder="Amit Singh"
+                  value={trainerName}
+                  onChange={(e) => setTrainerName(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="fieldLabel">Phone Number (10-digit Indian) *</label>
+                <div className={styles.phoneWrap}>
+                  <span className={styles.phonePrefix}>+91</span>
+                  <input
+                    type="tel"
+                    required
+                    maxLength={10}
+                    className={styles.phoneInput}
+                    placeholder="9876543210"
+                    value={trainerPhone}
+                    onChange={(e) =>
+                      setTrainerPhone(e.target.value.replace(/\D/g, '').slice(0, 10))
+                    }
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="fieldLabel">Specialization</label>
+                <input
+                  type="text"
+                  className="inputField"
+                  placeholder="Strength & Conditioning, Fat Loss"
+                  value={trainerSpec}
+                  onChange={(e) => setTrainerSpec(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="fieldLabel">Shift / Timing</label>
+                <input
+                  type="text"
+                  className="inputField"
+                  placeholder="6:00 AM - 11:00 AM & 5:00 PM - 9:00 PM"
+                  value={trainerShiftTiming}
+                  onChange={(e) => setTrainerShiftTiming(e.target.value)}
+                />
+              </div>
+
+              <div className={styles.modalActions}>
+                <button
+                  type="button"
+                  onClick={() => setShowTrainerModal(false)}
+                  className="btnSecondary"
+                >
+                  Cancel
+                </button>
+                <button type="submit" disabled={submitting} className="btnPrimary">
+                  {submitting ? 'Saving...' : editingTrainer ? 'Save Trainer' : 'Add Trainer'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Shift Modal */}
+      {showShiftModal && (
+        <div className={styles.modalBackdrop} role="dialog" aria-modal="true">
+          <div className={`card ${styles.modalCard}`}>
+            <div className={styles.modalHeader}>
+              <h2 className={styles.modalTitle}>
+                {editingShift ? 'Edit Shift' : 'Add Gym Shift'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowShiftModal(false)}
+                className="btnSecondary"
+                style={{ padding: '6px 10px' }}
+                aria-label="Close modal"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {formError && (
+              <div className="errorAlert" style={{ marginBottom: 14 }}>
+                {formError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveShift} className={styles.form}>
+              <div>
+                <label className="fieldLabel">Shift Name *</label>
+                <input
+                  type="text"
+                  required
+                  className="inputField"
+                  placeholder="Morning Batch / Ladies Hour / Evening Batch"
+                  value={shiftName}
+                  onChange={(e) => setShiftName(e.target.value)}
+                />
+              </div>
+
+              <div className={styles.twoCol}>
+                <div>
+                  <label className="fieldLabel">Start Time *</label>
+                  <input
+                    type="text"
+                    required
+                    className="inputField"
+                    placeholder="06:00 AM"
+                    value={shiftStartTime}
+                    onChange={(e) => setShiftStartTime(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="fieldLabel">End Time *</label>
+                  <input
+                    type="text"
+                    required
+                    className="inputField"
+                    placeholder="10:30 AM"
+                    value={shiftEndTime}
+                    onChange={(e) => setShiftEndTime(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="fieldLabel">Notes</label>
+                <input
+                  type="text"
+                  className="inputField"
+                  placeholder="General Floor + Cardio"
+                  value={shiftNotes}
+                  onChange={(e) => setShiftNotes(e.target.value)}
+                />
+              </div>
+
+              <div className={styles.modalActions}>
+                <button
+                  type="button"
+                  onClick={() => setShowShiftModal(false)}
+                  className="btnSecondary"
+                >
+                  Cancel
+                </button>
+                <button type="submit" disabled={submitting} className="btnPrimary">
+                  {submitting ? 'Saving...' : editingShift ? 'Save Shift' : 'Add Shift'}
                 </button>
               </div>
             </form>

@@ -8,11 +8,15 @@ import { DashboardClient } from '@/components/DashboardClient';
 import { DashboardSkeleton } from '@/components/SkeletonLoader';
 import {
   GYM_SELECT_COLUMNS,
+  GYM_SHIFT_SELECT_COLUMNS,
   MEMBER_SELECT_COLUMNS,
   PAYMENT_SUMMARY_COLUMNS,
+  TRAINER_SELECT_COLUMNS,
   type Gym,
+  type GymShift,
   type Member,
   type MemberPayment,
+  type Trainer,
 } from '@/types/database';
 
 async function DashboardContent() {
@@ -37,8 +41,8 @@ async function DashboardContent() {
   const monthStartIso = startOfMonth(now).toISOString();
   const monthEndIso = endOfMonth(now).toISOString();
 
-  // Fetch gym profile, members, and current calendar-month payments in parallel (1 round-trip)
-  const [gymRes, membersRes, paymentsRes] = await Promise.all([
+  // Fetch gym profile, members, current-month payments, trainers, and shifts in parallel (1 round-trip)
+  const [gymRes, membersRes, paymentsRes, trainersRes, shiftsRes] = await Promise.all([
     supabase
       .from('gyms')
       .select(GYM_SELECT_COLUMNS)
@@ -56,6 +60,16 @@ async function DashboardContent() {
       .gte('paid_at', monthStartIso)
       .lte('paid_at', monthEndIso)
       .order('paid_at', { ascending: false }),
+    supabase
+      .from('trainers')
+      .select(TRAINER_SELECT_COLUMNS)
+      .eq('gym_id', user.id)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('gym_shifts')
+      .select(GYM_SHIFT_SELECT_COLUMNS)
+      .eq('gym_id', user.id)
+      .order('created_at', { ascending: true }),
   ]);
 
   const gym = gymRes.data as Gym | null;
@@ -73,8 +87,13 @@ async function DashboardContent() {
       initialGym={gym}
       initialMembers={(membersRes.data ?? []) as Member[]}
       initialMonthlyPayments={
-        (paymentsRes.data ?? []) as Pick<MemberPayment, 'id' | 'amount' | 'paid_at'>[]
+        (paymentsRes.data ?? []) as Pick<
+          MemberPayment,
+          'id' | 'member_id' | 'amount' | 'plan_months' | 'payment_type' | 'paid_at'
+        >[]
       }
+      initialTrainers={(trainersRes.data ?? []) as Trainer[]}
+      initialShifts={(shiftsRes.data ?? []) as GymShift[]}
       initialNowMs={nowMs}
       initialTodayIso={todayIso}
     />
